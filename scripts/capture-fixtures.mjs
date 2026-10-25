@@ -79,11 +79,11 @@ const mediaFieldsFor = (authPath) =>
   authPath === 'fb-login' ? `${MEDIA_FIELDS},${FB_LOGIN_MEDIA_FIELDS}` : MEDIA_FIELDS;
 
 const COMMENT_FIELDS =
-  'id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}';
+  'id,text,username,from,timestamp,like_count,replies{id,text,username,from,timestamp,like_count}';
 
 const COMMENT_DETAIL_FIELDS =
-  'id,text,username,timestamp,like_count,hidden,parent_id,media{id,media_type,permalink},' +
-  'replies{id,text,username,timestamp,like_count}';
+  'id,text,username,from,timestamp,like_count,hidden,parent_id,media{id,media_type,permalink},' +
+  'replies{id,text,username,from,timestamp,like_count}';
 
 const TAGGED_MEDIA_FIELDS = 'id,caption,media_type,media_url,permalink,timestamp,username';
 

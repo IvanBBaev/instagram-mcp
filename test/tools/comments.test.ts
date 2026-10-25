@@ -2836,7 +2836,7 @@ test('list_comment_replies pages the /replies edge of one comment and fences tex
   assert.equal(calls[0]?.method, 'GET');
   assert.equal(calls[0]?.path, '/C1/replies');
   assert.deepEqual(calls[0]?.params, {
-    fields: 'id,text,username,timestamp,like_count',
+    fields: 'id,text,username,from,timestamp,like_count',
     limit: 25,
     after: undefined,
   });

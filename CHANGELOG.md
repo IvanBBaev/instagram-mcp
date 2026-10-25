@@ -236,6 +236,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_comments`, `instagram_list_comment_replies` and
+  `instagram_get_comment` now request the comment's `from` and use its
+  `username` when Graph discloses the author only there; an explicitly
+  disclosed `username` still wins and `from` itself is never published
+  (CC-COM-26, contributed in #20).
+- `instagram_list_comments` no longer lists one reply twice when the edge
+  returns it both inline under its parent and as its own top-level comment:
+  the top-level duplicate is dropped and its `username` handed down to the
+  inline reply (CC-COM-27, contributed in #20).
 - `instagram_list_tagged_media` no longer says it lists newest first: Meta's
   IG User Tags reference documents no ordering. The description now tells the
   caller to sort by `timestamp` (CC-DATA-149).

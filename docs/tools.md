@@ -112,16 +112,16 @@ detail ends `…"` followed by its full length (CC-DATA-95).
 |---|---|---|
 | `instagram_list_comments` | RO | `GET /{media-id}/comments?fields=id,text,username,timestamp,like_count,replies{...}`, cursor-paginated |
 | `instagram_list_comment_replies` | RO | `GET /{comment-id}/replies?fields=id,text,username,timestamp,like_count`, cursor-paginated (`limit`, `after`, `fetchAll` as in `list_comments`) — reads a thread past the inline first page that `repliesTruncated: true` marks |
-| `instagram_get_comment` | RO | `GET /{comment-id}?fields=...` incl. parent/media context |
+| `instagram_get_comment` | RO | `GET /{comment-id}?fields=...` incl. parent/media context. Meta refuses a comment found through an @mention unless the account wrote it (read it with `instagram_get_mentioned_comment`); a live-video comment is readable only during the broadcast (CC-COM-23) |
 | `instagram_reply_to_comment` | — | `POST /{comment-id}/replies?message=...` (threaded reply); an empty, whitespace-only or blank-rendering (zero-width/invisible only) `message` is refused before any call (CC-COM-18); the preview and the confirm prompt show `details.message` — `excerpt` (flattened, cut after 200 code points with `…`, as a caption excerpt) and `characters` (CC-PUB-60) |
 | `instagram_create_comment` | — | Top-level comment on own media: `POST /{media-id}/comments?message=...`; an empty, whitespace-only or blank-rendering (zero-width/invisible only) `message` is refused before any call (CC-COM-18); the preview and the confirm prompt show `details.message` — `excerpt` (flattened, cut after 200 code points with `…`, as a caption excerpt) and `characters` (CC-PUB-60) |
-| `instagram_hide_comment` | I | `POST /{comment-id}?hide=true` (reversible moderation — preferred over delete) |
-| `instagram_unhide_comment` | I | `POST /{comment-id}?hide=false` |
-| `instagram_delete_comment` | **D** | `DELETE /{comment-id}` — irreversible; double-gated (apply + `IG_ALLOW_DESTRUCTIVE`) |
+| `instagram_hide_comment` | I | `POST /{comment-id}?hide=true` (reversible moderation — preferred over delete). Not supported on live-video comments |
+| `instagram_unhide_comment` | I | `POST /{comment-id}?hide=false`. Not supported on live-video comments |
+| `instagram_delete_comment` | **D** | `DELETE /{comment-id}` — irreversible; double-gated (apply + `IG_ALLOW_DESTRUCTIVE`). Only the owner of the commented media can delete, even when the comment's author asks; live-video comments are not supported (CC-COM-23) |
 | `instagram_set_comments_enabled` | I | Toggle commenting on a media object: `POST /{media-id}?comment_enabled=true\|false`. Tagged `comments`, so the `comments` package controls reach it (CC-PROC-9) |
 | `instagram_list_tagged_media` | RO | Media the account is **tagged in**: `GET /{ig-id}/tags` (both auth paths). Note *[verified 2026-07-21]*: tags ≠ @mentions — @mention lookup by id is the two tools below, **Path B only**; Path A can only *reply* to mentions (`POST /{ig-id}/mentions`); story @mentions unsupported on Path A |
 | `instagram_get_mentioned_media` | RO | **Path B only.** A media whose caption @mentions the account, by media id: `GET /{ig-id}?fields=mentioned_media.media_id({id}){id,caption,media_type,media_url,timestamp,username,like_count,comments_count}`. No listing exists — the id comes from a mention webhook or a link. Story mentions unsupported. Caption and username fenced |
-| `instagram_get_mentioned_comment` | RO | **Path B only.** A comment that @mentions the account, by comment id: `GET /{ig-id}?fields=mentioned_comment.comment_id({id}){id,text,timestamp,like_count,media{id}}`. Meta answers with an error when comments are off on the media. Text fenced |
+| `instagram_get_mentioned_comment` | RO | **Path B only.** A comment that @mentions the account, by comment id: `GET /{ig-id}?fields=mentioned_comment.comment_id({id}){id,text,timestamp,like_count,media{id}}`. Meta answers with an error when comments are off on the media. Text fenced. Read mention-found comments here: `instagram_get_comment` is refused for them (CC-COM-23) |
 
 ## Package `insights`
 

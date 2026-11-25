@@ -236,6 +236,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The comment tools now state the limits Meta documents for them. Meta refuses
+  `instagram_get_comment` on a comment found through an @mention (read it with
+  `instagram_get_mentioned_comment`). Only the owner of the commented media can
+  delete a comment, even when its author asks. Live-video comments cannot be
+  hidden, unhidden or deleted, and can be read only during the broadcast
+  (CC-COM-23).
 - The hashtag tools now say that `instagram_get_hashtag_media` spends the
   30-unique-hashtags per 7 days budget. Meta counts each `top_media` /
   `recent_media` read as a query of that hashtag, even when its id is already

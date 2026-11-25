@@ -206,7 +206,8 @@ const hideCommentTool = defineTool({
   description:
     'Hide a comment (POST /{comment-id}?hide=true) — reversible moderation, preferred over delete. ' +
     'Idempotent: hiding an already-hidden comment leaves it hidden. A comment the media owner made on ' +
-    'its own media always stays visible: Instagram accepts the call but hides nothing. Preview by ' +
+    'its own media always stays visible: Instagram accepts the call but hides nothing. Comments on ' +
+    'live video are not supported. Preview by ' +
     'default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the change.',
   package: 'comments',
   annotations: {
@@ -253,7 +254,8 @@ const unhideCommentTool = defineTool({
   title: 'Unhide a comment',
   description:
     'Unhide a previously hidden comment (POST /{comment-id}?hide=false). Idempotent: unhiding a ' +
-    'visible comment leaves it visible. Preview by default; re-run with apply:true (or set ' +
+    'visible comment leaves it visible. Comments on live video are not supported. Preview by ' +
+    'default; re-run with apply:true (or set ' +
     'IG_WRITE_MODE=apply) to perform the change.',
   package: 'comments',
   annotations: {
@@ -293,7 +295,9 @@ const deleteCommentTool = defineTool({
   description:
     'Permanently delete a comment (DELETE /{comment-id}). IRREVERSIBLE — prefer instagram_hide_comment ' +
     'for moderation you may want to undo. Double-gated: it runs only with apply:true AND ' +
-    'IG_ALLOW_DESTRUCTIVE=true; otherwise it stays a preview.',
+    'IG_ALLOW_DESTRUCTIVE=true; otherwise it stays a preview. Meta lets only the owner of the ' +
+    "media the comment is on delete it, even when the comment's author asks, and does not " +
+    'support deleting comments on live video.',
   package: 'comments',
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   input: {

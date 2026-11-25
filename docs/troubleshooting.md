@@ -319,6 +319,10 @@ them, check, in order:
 Also note the hashtag budget: **30 unique hashtags / 7 days** per account. The
 server tracks an in-process, best-effort counter (not persisted, not shared across
 machines) and surfaces it in results; Meta's own rejection is the hard signal.
+That counter counts searches only. Meta also counts each `instagram_get_hashtag_media`
+read as a query of that hashtag, even with its id already in hand, so
+`instagram_list_recently_searched_hashtags` (Meta's own record) is the figure to
+trust.
 
 ### HTTP-transport bearer auth failures — 401 Unauthorized
 

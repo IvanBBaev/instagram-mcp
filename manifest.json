@@ -170,7 +170,7 @@
     },
     {
       "name": "instagram_list_recently_searched_hashtags",
-      "description": "List the hashtags the operated account searched in the last 7 days via GET /{ig-id}/recently_searched_hashtags — Meta's own record of the 30-unique-hashtags per rolling 7 days budget that instagram_search_hashtag spends."
+      "description": "List the hashtags the operated account searched in the last 7 days via GET /{ig-id}/recently_searched_hashtags — Meta's own record of the 30-unique-hashtags per rolling 7 days budget that instagram_search_hashtag and instagram_get_hashtag_media spend."
     },
     {
       "name": "instagram_discover_business",

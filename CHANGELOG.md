@@ -236,6 +236,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The hashtag tools now say that `instagram_get_hashtag_media` spends the
+  30-unique-hashtags per 7 days budget. Meta counts each `top_media` /
+  `recent_media` read as a query of that hashtag, even when its id is already
+  known, but only `instagram_search_hashtag` was described as spending it.
+  The search's advisory counter still counts searches only, and its
+  description now says so (CC-DATA-138).
 - `instagram_get_media_insights` now says that a story with fewer than 5
   viewers is refused with code 10. That answer is labelled `permission`, but
   re-authenticating does not fix it. The description also notes that carousel

@@ -876,11 +876,37 @@ test('search_hashtag describes the endpoint and the ADVISORY nature of the budge
   // Presenting the counter as enforced would let a model treat "remaining: 0" as
   // a wall the server maintains, when nothing here blocks or persists anything.
   assertMentions(d, 'it is not an enforced limit (nothing is blocked on it),');
-  assertMentions(d, 'it resets on process restart, and it is NOT persisted or shared.');
+  assertMentions(d, 'it resets on process restart, it is NOT persisted or shared,');
 
   const hashtagDesc = describeOf(spec.input, 'hashtag');
   assertMentions(hashtagDesc, 'with or without a leading "#" (e.g. "nofilter" or "#nofilter").');
   assertMentions(hashtagDesc, 'Counts against the 30-unique-hashtags / 7-days-per-account budget.');
+});
+
+test('the hashtag-media description says Meta counts each read against the hashtag budget, which the advisory counter misses (CC-DATA-138)', () => {
+  // Meta's top_media and recent_media references: requesting the edge counts as
+  // querying the hashtag, even when its id is already known. A model told only
+  // that the search spends the budget reads the media edges as free.
+  const media = tool('instagram_get_hashtag_media').description;
+  assertMentions(
+    media,
+    'Meta counts each read of these edges as a query of that hashtag, even with its id ' +
+      'already in hand, so it spends a slot of the same 30-unique-hashtags per rolling 7 days ' +
+      'budget instagram_search_hashtag does;',
+  );
+  assertMentions(
+    media,
+    'the advisory counter instagram_search_hashtag returns does not count these reads, and ' +
+      "instagram_list_recently_searched_hashtags is Meta's own record.",
+  );
+  assertMentions(
+    tool('instagram_search_hashtag').description,
+    'it counts searches only, not instagram_get_hashtag_media reads, which Meta also counts.',
+  );
+  assertMentions(
+    tool('instagram_list_recently_searched_hashtags').description,
+    'budget that instagram_search_hashtag and instagram_get_hashtag_media spend.',
+  );
 });
 
 /**
@@ -1578,8 +1604,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'GET /ig_hashtag_search?user_id={ig-id}&q=<hashtag> (the returned id feeds ' +
       'instagram_get_hashtag_media). Budget: Meta allows only 30 UNIQUE hashtags per account ' +
       'per rolling 7 days; the result carries an ADVISORY in-process counter for this — it is ' +
-      'not an enforced limit (nothing is blocked on it), it resets on process restart, and it ' +
-      'is NOT persisted or shared. A match Instagram returns without an id is left out, and ' +
+      'not an enforced limit (nothing is blocked on it), it resets on process restart, it is ' +
+      'NOT persisted or shared, and it counts searches only, not instagram_get_hashtag_media ' +
+      'reads, which Meta also counts. A match Instagram returns without an id is left out, and ' +
       'omittedWithoutId plus note say how many were.' +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
@@ -1643,7 +1670,11 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     description:
       'List PUBLIC media under a hashtag id via GET /{hashtag-id}/top_media or ' +
       "/{hashtag-id}/recent_media (choose via `edge`), which require the operated account's id " +
-      'as user_id. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
+      'as user_id. Meta counts each read of these edges as a query of that hashtag, even with ' +
+      'its id already in hand, so it spends a slot of the same 30-unique-hashtags per rolling ' +
+      '7 days budget instagram_search_hashtag does; the advisory counter instagram_search_hashtag ' +
+      "returns does not count these reads, and instagram_list_recently_searched_hashtags is Meta's " +
+      'own record. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
       'paging.truncated=true when the page exceeded the cap. To read the next page, pass the ' +
       'returned paging.after value back as `after`; it is omitted when the cap cut the page ' +
       'mid-way (paging.truncated=true), because no cursor can resume from there (lower `limit` ' +
@@ -1720,7 +1751,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     description:
       'List the hashtags the operated account searched in the last 7 days via ' +
       "GET /{ig-id}/recently_searched_hashtags — Meta's own record of the 30-unique-hashtags " +
-      'per rolling 7 days budget that instagram_search_hashtag spends. Unlike the advisory ' +
+      'per rolling 7 days budget that instagram_search_hashtag and instagram_get_hashtag_media ' +
+      'spend. Unlike the advisory ' +
       'in-process counter instagram_search_hashtag returns, it survives restarts and counts ' +
       'searches made by any process or app on the account. uniqueHashtagsUsed counts every ' +
       'hashtag listed and remaining is 30 minus it (never below 0). Hashtag names are ' +

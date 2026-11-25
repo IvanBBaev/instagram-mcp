@@ -479,7 +479,8 @@ const searchHashtagTool = defineTool({
     'instagram_get_hashtag_media). Budget: Meta allows only 30 UNIQUE hashtags ' +
     'per account per rolling 7 days; the result carries an ADVISORY in-process ' +
     'counter for this — it is not an enforced limit (nothing is blocked on it), ' +
-    'it resets on process restart, and it is NOT persisted or shared. ' +
+    'it resets on process restart, it is NOT persisted or shared, and it counts ' +
+    'searches only, not instagram_get_hashtag_media reads, which Meta also counts. ' +
     'A match Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     'say how many were.' +
     DISCOVERY_HONESTY,
@@ -564,7 +565,12 @@ const getHashtagMediaTool = defineTool({
   description:
     'List PUBLIC media under a hashtag id via GET /{hashtag-id}/top_media or ' +
     '/{hashtag-id}/recent_media (choose via `edge`), which require the operated ' +
-    "account's id as user_id. Results are capped at the server item cap " +
+    "account's id as user_id. Meta counts each read of these edges as a query of that " +
+    'hashtag, even with its id already in hand, so it spends a slot of the same ' +
+    '30-unique-hashtags per rolling 7 days budget instagram_search_hashtag does; the ' +
+    'advisory counter instagram_search_hashtag returns does not count these reads, and ' +
+    "instagram_list_recently_searched_hashtags is Meta's own record. " +
+    'Results are capped at the server item cap ' +
     '(IG_MAX_ITEMS) with paging.truncated=true when the page exceeded the cap. ' +
     'To read the next page, pass the returned paging.after value back as `after`; ' +
     'it is omitted when the cap cut the page mid-way (paging.truncated=true), because ' +
@@ -681,7 +687,8 @@ const listRecentlySearchedHashtagsTool = defineTool({
   description:
     'List the hashtags the operated account searched in the last 7 days via ' +
     "GET /{ig-id}/recently_searched_hashtags — Meta's own record of the 30-unique-hashtags " +
-    'per rolling 7 days budget that instagram_search_hashtag spends. Unlike the advisory ' +
+    'per rolling 7 days budget that instagram_search_hashtag and instagram_get_hashtag_media ' +
+    'spend. Unlike the advisory ' +
     'in-process counter instagram_search_hashtag returns, it survives restarts and counts ' +
     'searches made by any process or app on the account. uniqueHashtagsUsed counts every ' +
     'hashtag listed and remaining is 30 minus it (never below 0). Hashtag names are returned ' +

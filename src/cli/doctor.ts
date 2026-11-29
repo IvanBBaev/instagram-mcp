@@ -697,6 +697,15 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     } catch (err) {
       markUnhealthy();
       item('fail', `Token introspection failed: ${describeError(err, quoteMessage)}`);
+      // Meta's debug_token reference requires an app access token or the user
+      // token of a developer of the app; `req` sends the profile's own token.
+      // Which refusal Meta sends for a token of a user with no app role is not
+      // documented, so this line is unconditional, not a classification of the
+      // error above (CC-AUTH-81).
+      item(
+        'info',
+        "debug_token answers only for an app access token or a token of a user with a developer role on the app; this check sends the profile's own token, so a working token of a user without that role can fail here. The reachability check below shows whether the token itself works.",
+      );
     }
   } else {
     // Path A: graph.instagram.com has no `debug_token` (CC-AUTH-7) — be honest,

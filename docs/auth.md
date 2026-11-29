@@ -124,7 +124,12 @@ in `src/core/config.ts`).
     token + `appsecret_proof` → `is_valid`, `expires_at`, `data_access_expires_at`,
     `scopes`. `expires_at` and `data_access_expires_at` are held to the same
     recordable range (whole seconds, 0 through 9999-12-31T23:59:59Z); a value outside
-    it reads as unknown (CC-AUTH-68, CC-AUTH-71).
+    it reads as unknown (CC-AUTH-68, CC-AUTH-71). Meta's reference requires an app
+    access token or the user token of a developer of the app, so a working token of
+    a user with no developer role on the app can fail introspection; `doctor` says so
+    under the failure line and the reachability check stays the authority on whether
+    the token works (CC-AUTH-81). Authenticating with the app token
+    `{app-id}|{app-secret}` instead is *[verify]* against a live app.
   - Path A: `debug_token` is **not available** — it is a `graph.facebook.com`-only
     endpoint *[verified 2026-07-21]*; validity is proven only by `doctor`'s
     reachability `GET /{IG_ACCOUNT_ID or me}`, and expiry comes from the record

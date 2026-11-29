@@ -218,8 +218,11 @@ const tokenStatusTool = defineTool({
   description:
     'Report the active credential: auth path (A = ig-login / B = fb-login), whether a token is ' +
     'configured, the resolved account ID, and — on Path B, via debug_token — validity, granted ' +
-    'scopes, absolute expiry and days-left (with a refresh warning as the threshold nears). Path A ' +
-    'has no token-introspection endpoint, so its expiry is the one the login/refresh CLI recorded ' +
+    'scopes, absolute expiry and days-left (with a refresh warning as the threshold nears). Meta ' +
+    'answers debug_token only for an app access token or a token of a user with a developer role ' +
+    "on the app, and the server sends the profile's own token, so a working token of a user " +
+    'without that role can fail introspection; instagram_get_account then shows whether the token ' +
+    'works. Path A has no token-introspection endpoint, so its expiry is the one the login/refresh CLI recorded ' +
     '(IG_TOKEN_EXPIRES_AT), and unknown when none is recorded. Read-only.',
   package: PACKAGE,
   annotations: { readOnlyHint: true, openWorldHint: true },

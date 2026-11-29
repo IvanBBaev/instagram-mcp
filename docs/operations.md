@@ -187,7 +187,10 @@ but v1 clients are still in the field) (CC-DATA-61).
      the token: `OK` while open, a `WARN` within 7 days of closing and once
      closed, `INFO unknown` for a value
      that is not an instant, and no line when Meta reports none or `0` —
-     CC-AUTH-12, CC-AUTH-77). Path A has no `debug_token`, so on that path validity is
+     CC-AUTH-12, CC-AUTH-77). A failed introspection is followed by an `INFO` line
+     saying that `debug_token` answers only for an app access token or an app
+     developer's token, while the check sends the profile's own token (CC-AUTH-81).
+     Path A has no `debug_token`, so on that path validity is
      established only by the reachability check (CC-AUTH-7), and the expiry line
      shows the `IG_TOKEN_EXPIRES_AT` record `login`/`refresh` wrote, labelled with
      that variable, or `unknown` without one — or when the record's token

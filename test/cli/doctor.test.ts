@@ -1261,6 +1261,45 @@ test('an introspection call that throws is rendered as a failure line, not a cra
   assert.notEqual(res.exitCode, 0);
 });
 
+test('a failed introspection names the token debug_token requires and points at reachability (CC-AUTH-81)', async () => {
+  const res = await runDoctor({
+    req: fakeReq(
+      routing({
+        debug: () => raise(new Error('socket hang up')),
+        account: () => ({ id: '178414', username: 'acme' }),
+      }),
+    ).req,
+    profile: fbProfile(),
+    settings: baseSettings,
+    nowMs: NOW,
+  });
+
+  const lines = res.report.split('\n');
+  const fail = lines.findIndex((l) => l.includes('Token introspection failed'));
+  assert.ok(fail >= 0, 'the failure line is present');
+  assert.equal(
+    lines[fail + 1],
+    "  INFO  debug_token answers only for an app access token or a token of a user with a developer role on the app; this check sends the profile's own token, so a working token of a user without that role can fail here. The reachability check below shows whether the token itself works.",
+  );
+  assert.notEqual(res.exitCode, 0, 'the failed check still fails the run');
+});
+
+test('a successful introspection carries no hint about the token debug_token requires (CC-AUTH-81)', async () => {
+  const res = await runDoctor({
+    req: fakeReq(
+      routing({
+        debug: () => ({ data: { is_valid: true, app_id: '55500', scopes: ['instagram_basic'] } }),
+        account: () => ({ id: '178414', username: 'acme' }),
+      }),
+    ).req,
+    profile: fbProfile(),
+    settings: baseSettings,
+    nowMs: NOW,
+  });
+
+  assert.ok(!res.report.includes('developer role on the app'), 'the hint follows a failure only');
+});
+
 test('an introspection failure that is not an Error is still described, never "[object Object]"', async () => {
   const res = await runDoctor({
     req: fakeReq(

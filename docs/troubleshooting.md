@@ -61,6 +61,16 @@ or **earlier** if the user changed their Instagram password or revoked the app
   `login`/`refresh` whose response carried no usable `expires_in` also leaves it
   unknown — see [auth.md](auth.md) §3 for the full table.
 
+### `doctor` fails token introspection but reachability is OK (Path B)
+
+Meta's `debug_token` reference requires an **app access token** or the user
+token of a **developer of the app**, and the check sends the profile's own
+token. A working token of a user with no developer role on the app can
+therefore fail `Token introspection` while `Reachability OK` shows the token
+works. Give that user a developer (or admin) role on the app in the App
+Dashboard, or rely on the reachability check; `instagram_token_status` fails
+the same way for the same reason (CC-AUTH-81).
+
 ### No token found (startup failure)
 
 There is **one** token variable, `IG_ACCESS_TOKEN`, for both auth paths — the

@@ -1559,8 +1559,11 @@ test('real McpServer: the published contract of instagram_token_status is pinned
         description:
           'Report the active credential: auth path (A = ig-login / B = fb-login), whether a token is ' +
           'configured, the resolved account ID, and — on Path B, via debug_token — validity, granted ' +
-          'scopes, absolute expiry and days-left (with a refresh warning as the threshold nears). Path A ' +
-          'has no token-introspection endpoint, so its expiry is the one the login/refresh CLI recorded ' +
+          'scopes, absolute expiry and days-left (with a refresh warning as the threshold nears). Meta ' +
+          'answers debug_token only for an app access token or a token of a user with a developer role ' +
+          "on the app, and the server sends the profile's own token, so a working token of a user " +
+          'without that role can fail introspection; instagram_get_account then shows whether the token ' +
+          'works. Path A has no token-introspection endpoint, so its expiry is the one the login/refresh CLI recorded ' +
           '(IG_TOKEN_EXPIRES_AT), and unknown when none is recorded. Read-only.',
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: NO_ARGUMENTS,
@@ -1723,6 +1726,16 @@ test('token_status describes what it introspects and where introspection stops',
     d,
     'on Path B, via debug_token — validity, granted scopes, absolute expiry and days-left (with a ' +
       'refresh warning as the threshold nears).',
+  );
+  // Meta's debug_token reference requires an app access token or an app
+  // developer's user token; the server sends the profile's own token, so a
+  // refusal there is not proof the token is dead (CC-AUTH-81).
+  assertMentions(
+    d,
+    'Meta answers debug_token only for an app access token or a token of a user with a developer ' +
+      "role on the app, and the server sends the profile's own token, so a working token of a user " +
+      'without that role can fail introspection; instagram_get_account then shows whether the ' +
+      'token works.',
   );
   // Path A has no introspection endpoint: its expiry is only what the CLI
   // recorded, and "unknown" without a record. A model that reads either as a

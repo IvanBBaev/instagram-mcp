@@ -236,6 +236,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `doctor` and `instagram_token_status` say that Meta answers `debug_token`
+  only for an app access token or an app developer's token, while Path B
+  sends the profile's own token. A working token of a user with no developer
+  role on the app can fail introspection; `doctor` now prints that under the
+  failure line and points at the reachability check (CC-AUTH-81).
 - The comment tools now state the limits Meta documents for them. Meta refuses
   `instagram_get_comment` on a comment found through an @mention (read it with
   `instagram_get_mentioned_comment`). Only the owner of the commented media can

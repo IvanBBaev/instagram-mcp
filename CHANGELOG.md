@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_hashtag_media` now states the limits Meta documents for
+  `top_media` and `recent_media`: recent media covers only the last 24 hours
+  and is not always in order, neither edge returns promoted or ad media, and
+  `media_url` and `like_count` can be absent (CC-DATA-139).
 - `instagram_set_comments_enabled` now says that Meta does not support the
   comment toggle on live video media, as the IG Media reference states
   (CC-COM-24).

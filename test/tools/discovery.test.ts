@@ -986,6 +986,18 @@ test('get_hashtag_media describes the cap, the withheld cursor, and the fencing'
       '/{hashtag-id}/recent_media (choose via `edge`)',
   );
   assertMentions(d, "which require the operated account's id as user_id.");
+  // Meta's top_media and recent_media references state these limits; without
+  // them a model reads an empty recent page as a dead hashtag and an album's
+  // missing media_url as a defect (CC-DATA-139).
+  assertMentions(
+    d,
+    'recent_media holds only media published in the last 24 hours and is not always in chronological order.',
+  );
+  assertMentions(d, 'Neither edge returns promoted, boosted or ad media.');
+  assertMentions(
+    d,
+    'media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts.',
+  );
   // The truncated flag is the only signal a capped page is incomplete. Describing
   // it inverted makes a model read a full page as cut and a cut page as full.
   assertMentions(
@@ -1020,7 +1032,7 @@ test('get_hashtag_media describes the cap, the withheld cursor, and the fencing'
   // newest posts and "what just happened" with months-old popular ones.
   assertMentions(
     describeOf(spec.input, 'edge'),
-    '"top" reads the most popular media (top_media); "recent" reads the newest media (recent_media).',
+    '"top" reads the most popular media (top_media); "recent" reads media published in the last 24 hours (recent_media).',
   );
   const limitDesc = describeOf(spec.input, 'limit');
   assertMentions(limitDesc, 'Page-size hint forwarded to Instagram (1');
@@ -1674,7 +1686,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'its id already in hand, so it spends a slot of the same 30-unique-hashtags per rolling ' +
       '7 days budget instagram_search_hashtag does; the advisory counter instagram_search_hashtag ' +
       "returns does not count these reads, and instagram_list_recently_searched_hashtags is Meta's " +
-      'own record. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
+      'own record. recent_media holds only media published in the last 24 hours and is not always in chronological order. Neither edge returns promoted, boosted or ad media. media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
       'paging.truncated=true when the page exceeded the cap. To read the next page, pass the ' +
       'returned paging.after value back as `after`; it is omitted when the cap cut the page ' +
       'mid-way (paging.truncated=true), because no cursor can resume from there (lower `limit` ' +
@@ -1703,7 +1715,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           type: 'string',
           enum: ['top', 'recent'],
           description:
-            '"top" reads the most popular media (top_media); "recent" reads the newest media (recent_media).',
+            '"top" reads the most popular media (top_media); "recent" reads media published in the last 24 hours (recent_media).',
         },
         limit: {
           type: 'integer',

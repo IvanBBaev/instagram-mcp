@@ -570,6 +570,9 @@ const getHashtagMediaTool = defineTool({
     '30-unique-hashtags per rolling 7 days budget instagram_search_hashtag does; the ' +
     'advisory counter instagram_search_hashtag returns does not count these reads, and ' +
     "instagram_list_recently_searched_hashtags is Meta's own record. " +
+    'recent_media holds only media published in the last 24 hours and is not always in chronological order. ' +
+    'Neither edge returns promoted, boosted or ad media. ' +
+    'media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts. ' +
     'Results are capped at the server item cap ' +
     '(IG_MAX_ITEMS) with paging.truncated=true when the page exceeded the cap. ' +
     'To read the next page, pass the returned paging.after value back as `after`; ' +
@@ -592,7 +595,7 @@ const getHashtagMediaTool = defineTool({
     edge: z
       .enum(['top', 'recent'])
       .describe(
-        '"top" reads the most popular media (top_media); "recent" reads the newest media (recent_media).',
+        '"top" reads the most popular media (top_media); "recent" reads media published in the last 24 hours (recent_media).',
       ),
     limit: z
       .number()

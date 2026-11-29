@@ -306,7 +306,8 @@ container id so you can resume with `instagram_publish_media`.
 Commenting on media with comments turned off is rejected by Meta and mapped to
 `kind: validation`. `instagram_create_comment`'s preview does not check whether
 comments are enabled. To allow comments,
-toggle with `instagram_set_comments_enabled`. Related: replying to a **deleted**
+toggle with `instagram_set_comments_enabled`; Meta does not support the toggle
+on live video media. Related: replying to a **deleted**
 comment ("comment no longer exists"), and Instagram's **one-level** threading —
 you can reply to a top-level comment but not to a reply.
 

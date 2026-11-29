@@ -338,7 +338,9 @@ const setCommentsEnabledTool = defineTool({
   title: 'Enable or disable commenting',
   description:
     'Toggle whether a media object accepts new comments (POST /{media-id}?comment_enabled=true|false). ' +
-    'Idempotent: setting the value it already has is a no-op. Preview by default; re-run with ' +
+    'Idempotent: setting the value it already has is a no-op. ' +
+    "Live video media is not supported: Meta's reference excludes it from this update. " +
+    'Preview by default; re-run with ' +
     'apply:true (or set IG_WRITE_MODE=apply) to perform the change.',
   package: 'comments',
   annotations: {

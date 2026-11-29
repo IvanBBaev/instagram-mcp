@@ -1777,6 +1777,12 @@ test('set_comments_enabled describes the toggle, its polarity, and the gate', ()
       '/{media-id}?comment_enabled=true|false).',
   );
   assertMentions(d, 'Idempotent: setting the value it already has is a no-op.');
+  // Meta's IG Media reference lists live video as not supported for the
+  // comment_enabled update (CC-COM-24).
+  assertMentions(
+    d,
+    "Live video media is not supported: Meta's reference excludes it from this update.",
+  );
   assertMentions(
     d,
     'Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the change.',
@@ -2664,7 +2670,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_set_comments_enabled',
     title: 'Enable or disable commenting',
     description:
-      'Toggle whether a media object accepts new comments (POST /{media-id}?comment_enabled=true|false). Idempotent: setting the value it already has is a no-op. Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the change.',
+      "Toggle whether a media object accepts new comments (POST /{media-id}?comment_enabled=true|false). Idempotent: setting the value it already has is a no-op. Live video media is not supported: Meta's reference excludes it from this update. Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the change.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,

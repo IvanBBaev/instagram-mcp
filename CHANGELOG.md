@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_set_comments_enabled` now says that Meta does not support the
+  comment toggle on live video media, as the IG Media reference states
+  (CC-COM-24).
 - `doctor` and `instagram_token_status` say that Meta answers `debug_token`
   only for an app access token or an app developer's token, while Path B
   sends the profile's own token. A working token of a user with no developer

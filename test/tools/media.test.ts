@@ -1021,6 +1021,7 @@ test('real McpServer: the published contract of instagram_get_media is pinned ex
           'A carousel child Instagram returns without an id is left out, and omittedWithoutId plus note ' +
           "say how many were. If an album's items cannot be read, the detail is still returned with " +
           'children omitted and a note naming the error. ' +
+          "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
           FB_LOGIN_FIELDS_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {
@@ -1058,7 +1059,6 @@ test('real McpServer: the published contract of instagram_get_media is pinned ex
                   media_type: { type: 'string' },
                   media_url: { type: 'string' },
                   thumbnail_url: { type: 'string' },
-                  permalink: { type: 'string' },
                   timestamp: { type: 'string' },
                 },
                 required: ['id'],
@@ -1107,7 +1107,6 @@ test('real McpServer: get_media returns every documented field through output va
           media_type: 'IMAGE',
           media_url: 'https://cdn.example/c1.jpg',
           thumbnail_url: 'https://cdn.example/c1-thumb.jpg',
-          permalink: 'https://www.instagram.com/p/c1/',
           timestamp: '2026-01-01T00:00:00+0000',
         },
       ],
@@ -1146,8 +1145,8 @@ test('real McpServer: get_media returns every documented field through output va
     const children = sc.children as Array<Record<string, unknown>>;
     assert.deepEqual(
       Object.keys(children[0] ?? {}).sort(),
-      ['id', 'media_type', 'media_url', 'permalink', 'thumbnail_url', 'timestamp'],
-      'a carousel child keeps its own six fields',
+      ['id', 'media_type', 'media_url', 'thumbnail_url', 'timestamp'],
+      'a carousel child keeps its own five fields',
     );
   } finally {
     await live.close();
@@ -1468,6 +1467,13 @@ test('get_media describes the album children, the fencing, and what an error mea
       '`children`.',
   );
   assertMentions(d, 'The caption is returned as fenced, untrusted text.');
+  // The child field set no longer requests permalink (CC-DATA-140); without
+  // this a model asked for a link to one album item reports it as missing
+  // instead of using the album's own.
+  assertMentions(
+    d,
+    "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink.",
+  );
   // For a deleted object, or a story past its 24 hours, the error IS the answer.
   // A model that reads it as a transport failure retries a call that can only
   // fail the same way; one that expects an empty result reports the post as blank.

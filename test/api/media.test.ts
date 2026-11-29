@@ -47,7 +47,7 @@ afterAll(() => {
 const EXPECTED_MEDIA_FIELDS =
   'id,caption,media_type,media_product_type,media_url,permalink,thumbnail_url,' +
   'timestamp,like_count,comments_count';
-const EXPECTED_CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url,permalink,timestamp';
+const EXPECTED_CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url,timestamp';
 const EXPECTED_MEDIA_DETAIL_FIELDS = `${EXPECTED_MEDIA_FIELDS},children{${EXPECTED_CHILD_FIELDS}}`;
 
 function fakeReq(responder: (opts: IgRequestOptions) => unknown): {

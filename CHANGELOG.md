@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_media` no longer requests `permalink` on carousel children:
+  Meta's reference says it cannot be used on album children, and a refused
+  field would fail the whole album read. The album keeps its own `permalink`
+  (CC-DATA-140).
 - `instagram_get_hashtag_media` now states the limits Meta documents for
   `top_media` and `recent_media`: recent media covers only the last 24 hours
   and is not always in order, neither edge returns promoted or ad media, and

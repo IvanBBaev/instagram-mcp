@@ -67,7 +67,7 @@ const MEDIA_FIELDS =
   'id,caption,media_type,media_product_type,media_url,permalink,thumbnail_url,timestamp,' +
   'like_count,comments_count';
 
-const CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url,permalink,timestamp';
+const CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url,timestamp';
 
 const MEDIA_DETAIL_FIELDS = `${MEDIA_FIELDS},children{${CHILD_FIELDS}}`;
 

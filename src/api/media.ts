@@ -46,15 +46,19 @@ const MEDIA_FIELDS = [
   'comments_count',
 ].join(',');
 
-/** Field set requested for each child of a carousel album. */
-const CHILD_FIELDS = [
-  'id',
-  'media_type',
-  'media_url',
-  'thumbnail_url',
-  'permalink',
-  'timestamp',
-].join(',');
+/**
+ * Field set requested for each child of a carousel album.
+ *
+ * No `permalink`: Meta's IG Media and children references both state that
+ * some fields, such as `permalink`, cannot be used on photos within albums
+ * (children). They do not say whether Graph omits the field or refuses the
+ * request, and the inline `children{…}` expansion shares one request with the
+ * album itself, so a refusal would fail the whole `get_media` read (the same
+ * risk {@link FB_LOGIN_MEDIA_FIELDS} is scoped by auth path for). The album's
+ * own `permalink` links to every child. Whether Graph serves it on a child
+ * anyway is *[verify]* (CC-DATA-140).
+ */
+const CHILD_FIELDS = ['id', 'media_type', 'media_url', 'thumbnail_url', 'timestamp'].join(',');
 
 /** `get_media` expands children inline so a carousel resolves in one call. */
 const MEDIA_DETAIL_FIELDS = `${MEDIA_FIELDS},children{${CHILD_FIELDS}}`;
@@ -102,7 +106,6 @@ export interface MediaChild {
   media_type?: string;
   media_url?: string;
   thumbnail_url?: string;
-  permalink?: string;
   timestamp?: string;
 }
 

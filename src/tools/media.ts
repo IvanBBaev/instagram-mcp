@@ -41,7 +41,6 @@ const childOutput = z
     media_type: z.string().optional(),
     media_url: z.string().optional(),
     thumbnail_url: z.string().optional(),
-    permalink: z.string().optional(),
     timestamp: z.string().optional(),
   })
   .passthrough();
@@ -154,16 +153,13 @@ function tokenField(rec: Record<string, unknown>, key: string): void {
 }
 
 /** Keys a carousel child publishes as strings (`childOutput`). */
-const CHILD_STRING_FIELDS = [
-  'media_type',
-  'media_url',
-  'thumbnail_url',
-  'permalink',
-  'timestamp',
-] as const;
+const CHILD_STRING_FIELDS = ['media_type', 'media_url', 'thumbnail_url', 'timestamp'] as const;
 
-/** Keys a media object publishes as strings, besides the fenced caption. */
-const MEDIA_STRING_FIELDS = [...CHILD_STRING_FIELDS, 'media_product_type'] as const;
+/**
+ * Keys a media object publishes as strings, besides the fenced caption. A
+ * child carries no `permalink` (CC-DATA-140); the media object does.
+ */
+const MEDIA_STRING_FIELDS = [...CHILD_STRING_FIELDS, 'permalink', 'media_product_type'] as const;
 
 /**
  * Fence the caption and re-check every other declared scalar in place. Shared
@@ -470,6 +466,7 @@ const getMediaTool = defineTool({
     'A carousel child Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     "say how many were. If an album's items cannot be read, the detail is still returned with " +
     'children omitted and a note naming the error. ' +
+    "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },

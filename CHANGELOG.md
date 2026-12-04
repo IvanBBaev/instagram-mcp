@@ -236,6 +236,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Two writers saving credentials at once could both run, so one profile's
+  new token was lost: a waiter that found the store's lock just released
+  judged it stale and removed the lock another writer had created in that
+  moment. A lock that is gone is no longer judged, and a stale lock is cleared
+  only if it is still the same file (CC-CFG-90).
 - `instagram_get_media` no longer requests `permalink` on carousel children:
   Meta's reference says it cannot be used on album children, and a refused
   field would fail the whole album read. The album keeps its own `permalink`

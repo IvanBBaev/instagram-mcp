@@ -2968,6 +2968,113 @@ test('a stale lock replaced between the judgement and the clear is not cleared (
   assert.equal(existsSync(envFileIn(configDir)), false, 'nothing was written beside it');
 });
 
+test('a lock released before it is judged is not judged, so a writer that took it since keeps it (CC-CFG-90)', async (t) => {
+  // The lock is gone by the time this writer reads it, and another writer
+  // creates its own at once, not yet holding a record. An absent lock used to
+  // be read as an empty record with no age, judged stale, and cleared — and
+  // the clear, re-reading an empty record from the newcomer's lock, deleted
+  // it, so both wrote at once and one profile's token was lost.
+  const configDir = await tempConfigDir();
+  const envPath = envFileIn(configDir);
+  await mkdir(path.dirname(envPath), { recursive: true, mode: 0o700 });
+  const lockPath = `${envPath}${LOCK_SUFFIX}`;
+  const realOpen = fsPromises.open;
+  const realLstat = fsPromises.lstat;
+  const realStat = fsPromises.stat;
+  let refused = false;
+  let taken = false;
+  // The newcomer's create, injected at the first look at the vanished lock.
+  const takeOnce = async (target: unknown): Promise<void> => {
+    if (taken || !refused || String(target) !== lockPath) return;
+    taken = true;
+    await writeFile(lockPath, '', { mode: 0o600 });
+  };
+  t.mock.method(fsPromises, 'open', async (target: string, flags?: string, mode?: number) => {
+    if (!refused && String(target) === lockPath && flags === 'wx') {
+      // The lock existed at the create and was released just after it.
+      refused = true;
+      throw Object.assign(new Error(`EEXIST: file already exists, open '${lockPath}'`), {
+        code: 'EEXIST',
+      });
+    }
+    return realOpen(target, flags, mode);
+  });
+  t.mock.method(fsPromises, 'lstat', async (target: string, opts?: object) => {
+    try {
+      return await realLstat(target, opts as undefined);
+    } finally {
+      await takeOnce(target);
+    }
+  });
+  t.mock.method(fsPromises, 'stat', async (target: string, opts?: object) => {
+    try {
+      return await realStat(target, opts as undefined);
+    } finally {
+      await takeOnce(target);
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(
+      writeCredentials(
+        'default',
+        { accessToken: LONG_TOKEN, authPath: 'ig-login' },
+        { configDir, lockTimeoutMs: 150 },
+      ),
+      (err: unknown) => isInstagramError(err) && err.message.includes('is held by another writer'),
+    );
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.ok(taken, 'premise: another writer took the lock right after it was released');
+  assert.equal(await readFile(lockPath, 'utf8'), '', "the newcomer's lock survives");
+  assert.equal(existsSync(envPath), false, 'nothing was written beside it');
+});
+
+test('a stale lock replaced by a lock with no record yet is not cleared (CC-CFG-90)', async (t) => {
+  // A dangling link is judged stale. Before the clear, it is gone and another
+  // writer has created its lock, not yet holding a record. Both read as an
+  // empty record, so comparing records alone took the newcomer's lock for the
+  // one judged; the clear now also compares which file it is.
+  if (process.platform === 'win32') return;
+  const configDir = await tempConfigDir();
+  const envPath = envFileIn(configDir);
+  await mkdir(path.dirname(envPath), { recursive: true, mode: 0o700 });
+  const lockPath = `${envPath}${LOCK_SUFFIX}`;
+  await symlink('no-such-target', lockPath);
+  const realStat = fsPromises.stat;
+  let replaced = false;
+  t.mock.method(fsPromises, 'stat', async (target: string, opts?: object) => {
+    try {
+      return await realStat(target, opts as undefined);
+    } finally {
+      if (!replaced && String(target) === lockPath) {
+        replaced = true;
+        await rm(lockPath);
+        await writeFile(lockPath, '', { mode: 0o600 });
+      }
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(
+      writeCredentials(
+        'default',
+        { accessToken: LONG_TOKEN, authPath: 'ig-login' },
+        { configDir, lockTimeoutMs: 150 },
+      ),
+      (err: unknown) => isInstagramError(err) && err.message.includes('is held by another writer'),
+    );
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.ok(replaced, 'premise: the dangling link was replaced mid-judgement');
+  assert.equal((await lstat(lockPath)).isFile(), true, "the newcomer's lock survives");
+  assert.equal(existsSync(envPath), false, 'nothing was written beside it');
+});
+
 // --- Value round-trip property, durability and lock release (CC-CFG-53..56) ---
 
 /**

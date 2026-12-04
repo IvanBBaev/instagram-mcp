@@ -6,7 +6,7 @@
  *
  * Moved unchanged from `core/config-write.ts` on 2026-10-27.
  */
-import { open, readFile, rm, stat } from 'node:fs/promises';
+import { lstat, open, readFile, rm, stat } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { hostname } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -52,15 +52,48 @@ async function readLockRecord(lockPath: string): Promise<string> {
   return readFile(lockPath, 'utf8').catch(() => '');
 }
 
+/** What a waiter saw at the lock's name: the record, and which file held it. */
+interface LockSnapshot {
+  record: string;
+  /**
+   * Device, inode and change time of the entry itself (`lstat`, so a link is
+   * not followed). The record alone cannot tell two locks apart while either
+   * is empty or unreadable (CC-CFG-90).
+   */
+  identity: string;
+}
+
 /**
- * Remove the lock at `lockPath` only if it still holds `expected`. POSIX has no
- * compare-and-unlink, so a record that changes between this read and the
- * unlink is still removed — a window of one syscall, where the unconditional
- * `rm` this replaced was open for as long as the lock existed (CC-CFG-62).
- * Errors from the unlink propagate; the caller decides whether they matter.
+ * The lock at `lockPath` as it is now, or `undefined` when nothing is at the
+ * name: released since the failed create. `lstat` failing for any other reason
+ * is treated the same way, as nothing this waiter can judge; the create that
+ * just failed with `EEXIST` had the same access to the directory, so in
+ * practice only `ENOENT` reaches here.
  */
-async function removeLockIf(lockPath: string, expected: string): Promise<void> {
-  if ((await readLockRecord(lockPath)) !== expected) return;
+async function readLock(lockPath: string): Promise<LockSnapshot | undefined> {
+  let entry;
+  try {
+    entry = await lstat(lockPath, { bigint: true });
+  } catch {
+    return undefined;
+  }
+  return {
+    record: await readLockRecord(lockPath),
+    identity: `${entry.dev}:${entry.ino}:${entry.ctimeNs}`,
+  };
+}
+
+/**
+ * Clear a lock judged stale, only if it is still the very one judged: same
+ * record AND same file (CC-CFG-62, CC-CFG-90). POSIX has no compare-and-unlink,
+ * so a lock replaced between this read and the unlink is still removed — a
+ * window of one syscall, where the unconditional `rm` this replaced was open
+ * for as long as the lock existed. Errors from the unlink propagate; the caller
+ * decides whether they matter.
+ */
+async function clearStaleLock(lockPath: string, judged: LockSnapshot): Promise<void> {
+  const now = await readLock(lockPath);
+  if (now?.record !== judged.record || now.identity !== judged.identity) return;
   await rm(lockPath, { force: true });
 }
 
@@ -75,14 +108,19 @@ async function removeLockIf(lockPath: string, expected: string): Promise<void> {
  */
 async function releaseLock(lockPath: string, record: string): Promise<void> {
   heldLocks.delete(lockPath);
-  await removeLockIf(lockPath, record).catch(() => undefined);
+  // The nonce makes this record unique to this lock, so the record alone
+  // identifies it; an empty lock, the case CC-CFG-90 adds the file identity
+  // for, is never ours.
+  if ((await readLockRecord(lockPath)) !== record) return;
+  await rm(lockPath, { force: true }).catch(() => undefined);
 }
 
 /**
  * Age of the lock at `lockPath` in milliseconds. A lock that cannot be stat'ed —
- * released between our failed create and this call, or a dangling link that
- * nothing will ever remove — is reported as infinitely old, so the caller
- * clears it and tries again at once.
+ * a dangling link that nothing will ever remove, or a lock released since it
+ * was read — is reported as infinitely old, so the caller clears it and tries
+ * again at once. The clear removes only the file that was read (CC-CFG-90), so
+ * a lock another writer has taken since is left alone.
  */
 async function lockAge(lockPath: string): Promise<number> {
   try {
@@ -229,13 +267,20 @@ export async function withStoreLock(
         { kind: 'validation' },
       );
     }
-    const record = await readLockRecord(lockPath);
-    if (await lockIsStale(lockPath, record)) {
+    // Corner case (CC-CFG-90): a lock released between the failed create and
+    // this read used to be read as an empty record and, having no age, judged
+    // stale. The clear then re-read an empty record — from a lock another
+    // writer had created in between and not yet written its record into — and
+    // removed it, letting this writer in beside that one: two read-modify-writes
+    // at once, and one profile's new token lost. A lock that is gone is not
+    // judged at all, and a clear removes only the file it judged.
+    const seen = await readLock(lockPath);
+    if (seen !== undefined && (await lockIsStale(lockPath, seen.record))) {
       // A stale lock that cannot be cleared (a directory now sits at the name, or
       // the store directory refuses the unlink) will not clear by waiting either,
       // and its raw `node:fs` error must not escape unwrapped (CC-CFG-55).
       try {
-        await removeLockIf(lockPath, record);
+        await clearStaleLock(lockPath, seen);
       } catch (err) {
         throw storeFailure(err, 'write', filePath);
       }

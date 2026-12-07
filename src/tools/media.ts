@@ -410,8 +410,10 @@ const listStoriesTool = defineTool({
   description:
     "List the operated account's live stories — only those still inside Instagram's 24-hour " +
     'window, newest first, cursor-paginated. An expired story is gone from this edge (and from ' +
-    'instagram_get_media), so an empty result means no story is live right now, not that none ' +
-    'was ever posted; feed posts, reels and albums are on instagram_list_media instead. ' +
+    'instagram_get_media), so an empty result means no listable story is live right now, not ' +
+    "that none was ever posted. Meta's reference says live video stories and stories created by " +
+    'resharing a story are never listed, and only one caption is returned per story even if it ' +
+    'has several. Feed posts, reels and albums are on instagram_list_media instead. ' +
     'Returns a single page by default; set fetchAll to aggregate pages up to the ' +
     "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more stories remained. " +
     'Captions are returned as fenced, untrusted text. Stories carry no like_count or ' +

@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_stories` no longer says an empty result means no story is
+  live: Meta's stories edge never returns live video stories or stories
+  created by resharing a story, and returns one caption per story. The
+  description now says so (CC-DATA-142).
 - `instagram_reply_to_comment` now states the limits Meta documents for
   replies: a reply to a reply is added under the top-level comment, and a
   hidden comment or a comment on live video cannot be replied to (CC-COM-25).

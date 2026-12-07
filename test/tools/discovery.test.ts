@@ -1618,8 +1618,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'per rolling 7 days; the result carries an ADVISORY in-process counter for this — it is ' +
       'not an enforced limit (nothing is blocked on it), it resets on process restart, it is ' +
       'NOT persisted or shared, and it counts searches only, not instagram_get_hashtag_media ' +
-      'reads, which Meta also counts. A match Instagram returns without an id is left out, and ' +
-      'omittedWithoutId plus note say how many were.' +
+      "reads, which Meta also counts. Meta's reference says emoji are not supported in a hashtag " +
+      'query, so a hashtag containing one is refused before any call. A match Instagram returns ' +
+      'without an id is left out, and omittedWithoutId plus note say how many were.' +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
       'dark by default (not in the default `core` selection).',
@@ -2289,6 +2290,53 @@ test('search_hashtag refuses a hashtag that normalizes to nothing, before spendi
   const ok = await search.handler({ hashtag: 'travel' }, ctx);
   const sc = ok.structuredContent as { budget: { uniqueHashtagsUsed: number } };
   assert.equal(sc.budget.uniqueHashtagsUsed, 2);
+});
+
+test('search_hashtag refuses a hashtag with an emoji, before spending anything (CC-DATA-143)', async () => {
+  // Meta's ig_hashtag_search reference: emoji are not supported in a hashtag
+  // query. Such a search resolves nothing, yet Meta counts it against the
+  // 30-unique budget the moment it is queried, so it is refused before the call.
+  const { req, calls } = fakeReq(() => ({ data: [{ id: '17843' }] }));
+  const ctx = makeCtx(req, { profile: { accountId: 'budget-acct-emoji' } });
+  const search = tool('instagram_search_hashtag');
+
+  const messages = new Set<string>();
+  // A pictograph, one with a skin-tone modifier, a ZWJ sequence, a flag (two
+  // regional indicators, not Extended_Pictographic), and a keycap.
+  for (const hashtag of ['#🔥', 'sunset🌅', '#👍🏽', 'family👨‍👩‍👧', '#🇧🇬travel', '1\uFE0F\u20E3']) {
+    await assert.rejects(
+      async () => search.handler({ hashtag }, ctx),
+      (err: unknown) => {
+        assert.ok(err instanceof InstagramError, `${JSON.stringify(hashtag)} must be refused`);
+        assert.equal(err.kind, 'validation');
+        messages.add(err.message);
+        return true;
+      },
+    );
+  }
+  assert.equal(calls.length, 0, 'nothing with an emoji reaches Graph');
+  // The text never echoes the untrusted argument, and tells the model what to send.
+  assert.deepEqual(
+    [...messages],
+    [
+      "Invalid hashtag: Instagram's hashtag search does not support emoji. Pass the hashtag " +
+        'name without emoji (e.g. "nofilter").',
+    ],
+  );
+
+  // Nothing wider: digits, non-Latin letters and underscores are hashtag
+  // characters, and Meta resolves them.
+  for (const hashtag of ['2024', 'софия', 'café_1', '東京']) {
+    await search.handler({ hashtag }, ctx);
+  }
+  assert.deepEqual(
+    calls.map((c) => c.params?.q),
+    ['2024', 'софия', 'café_1', '東京'],
+  );
+  const sc = (await search.handler({ hashtag: 'travel' }, ctx)).structuredContent as {
+    budget: { uniqueHashtagsUsed: number };
+  };
+  assert.equal(sc.budget.uniqueHashtagsUsed, 5, 'the six refusals hold no budget slot');
 });
 
 test('a search Meta never answered does not consume an advisory budget slot', async () => {

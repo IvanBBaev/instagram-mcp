@@ -91,6 +91,13 @@ export function createHashtagBudgetLedger(): HashtagBudgetLedger {
 export const sharedHashtagBudget: HashtagBudgetLedger = createHashtagBudgetLedger();
 
 /** Strip a leading `#` and lower-case so `#NoFilter` and `nofilter` are one. */
+/**
+ * An emoji in a hashtag query (CC-DATA-143). `Extended_Pictographic` covers the
+ * pictographs, and the flag emoji are pairs of regional indicators, which it does
+ * not. Keycap digits and `#` are emoji only with U+20E3, so plain digits pass.
+ */
+const EMOJI_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u;
+
 function normalizeHashtag(q: string): string {
   // One leading run of "#" and whitespace in any order ("# travel", "##  Travel",
   // " \t#TRAVEL\n"), then the trailing whitespace. What is load-bearing is the
@@ -481,6 +488,8 @@ const searchHashtagTool = defineTool({
     'counter for this — it is not an enforced limit (nothing is blocked on it), ' +
     'it resets on process restart, it is NOT persisted or shared, and it counts ' +
     'searches only, not instagram_get_hashtag_media reads, which Meta also counts. ' +
+    "Meta's reference says emoji are not supported in a hashtag query, so a hashtag containing " +
+    'one is refused before any call. ' +
     'A match Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     'say how many were.' +
     DISCOVERY_HONESTY,
@@ -519,6 +528,17 @@ const searchHashtagTool = defineTool({
       throw new InstagramError(
         'Invalid hashtag: nothing is left after stripping the leading "#" characters and ' +
           'surrounding whitespace. Pass the hashtag name itself (e.g. "nofilter").',
+        { kind: 'validation' },
+      );
+    }
+    // Meta's ig_hashtag_search reference: "Emojis in hashtag queries are not
+    // supported." Refused here for the same reason as the empty query above —
+    // the call cannot resolve anything, and Meta counts a queried hashtag against
+    // the 30-unique budget as soon as it is queried (CC-DATA-143).
+    if (EMOJI_RE.test(query)) {
+      throw new InstagramError(
+        "Invalid hashtag: Instagram's hashtag search does not support emoji. Pass the hashtag " +
+          'name without emoji (e.g. "nofilter").',
         { kind: 'validation' },
       );
     }

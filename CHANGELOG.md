@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_search_hashtag` refuses a hashtag containing an emoji before
+  calling Graph: Meta's reference says emoji are not supported in a hashtag
+  query, and a queried hashtag counts against the 30-unique budget
+  (CC-DATA-143).
 - `instagram_list_stories` no longer says an empty result means no story is
   live: Meta's stories edge never returns live video stories or stories
   created by resharing a story, and returns one caption per story. The

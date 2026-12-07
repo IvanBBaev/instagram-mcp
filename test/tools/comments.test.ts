@@ -1645,6 +1645,18 @@ test('reply_to_comment describes the threaded write and the preview-by-default g
     d,
     'Post a threaded reply under an existing comment (POST /{comment-id}/replies).',
   );
+  // Meta's Replies reference lists these limits. A model that replies to a
+  // reply expecting a nested thread misreports where its reply landed, and one
+  // that replies to a comment it just hid gets an error it reads as transient
+  // (CC-COM-25).
+  assertMentions(
+    d,
+    'Instagram threads replies one level deep: a reply to a reply is added under its top-level comment.',
+  );
+  assertMentions(
+    d,
+    "Meta's reference says a hidden comment, or a comment on live video, cannot be replied to.",
+  );
   assertMentions(
     d,
     'Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the reply.',
@@ -2511,7 +2523,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_reply_to_comment',
     title: 'Reply to a comment',
     description:
-      'Post a threaded reply under an existing comment (POST /{comment-id}/replies). Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the reply.',
+      "Post a threaded reply under an existing comment (POST /{comment-id}/replies). Instagram threads replies one level deep: a reply to a reply is added under its top-level comment. Meta's reference says a hidden comment, or a comment on live video, cannot be replied to. Preview by default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the reply.",
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,

@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_reply_to_comment` now states the limits Meta documents for
+  replies: a reply to a reply is added under the top-level comment, and a
+  hidden comment or a comment on live video cannot be replied to (CC-COM-25).
 - `instagram_list_media` and `instagram_get_media` now say what `like_count`
   and `comments_count` count: this media only, without likes and comments on
   an album's items or on promoted copies of the post, with `comments_count`

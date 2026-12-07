@@ -125,7 +125,10 @@ const replyToCommentTool = defineTool({
   name: 'instagram_reply_to_comment',
   title: 'Reply to a comment',
   description:
-    'Post a threaded reply under an existing comment (POST /{comment-id}/replies). Preview by default; ' +
+    'Post a threaded reply under an existing comment (POST /{comment-id}/replies). ' +
+    'Instagram threads replies one level deep: a reply to a reply is added under its top-level ' +
+    "comment. Meta's reference says a hidden comment, or a comment on live video, cannot be " +
+    'replied to. Preview by default; ' +
     're-run with apply:true (or set IG_WRITE_MODE=apply) to perform the reply.',
   package: 'comments',
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },

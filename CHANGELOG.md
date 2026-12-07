@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_media` and `instagram_get_media` now say what `like_count`
+  and `comments_count` count: this media only, without likes and comments on
+  an album's items or on promoted copies of the post, with `comments_count`
+  including replies but not the caption (CC-DATA-141).
 - Two writers saving credentials at once could both run, so one profile's
   new token was lost: a waiter that found the store's lock just released
   judged it stale and removed the lock another writer had created in that

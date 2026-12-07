@@ -308,6 +308,17 @@ const FB_LOGIN_FIELDS_NOTE =
   'shares_count and media_audio_type when Instagram discloses them; an Instagram Login ' +
   '(ig-login) profile never requests them.';
 
+/**
+ * What Meta's IG Media reference says the two engagement counts cover: the
+ * target media only, without its album children, its caption or promoted
+ * copies, and with replies (CC-DATA-141).
+ */
+const ENGAGEMENT_COUNTS_NOTE =
+  "like_count and comments_count count this media only: an album's counts leave out likes and " +
+  'comments on its items, ' +
+  'neither includes engagement on promoted copies of the post, and comments_count includes ' +
+  'replies but not the caption. ';
+
 const listMediaTool = defineTool({
   name: 'instagram_list_media',
   title: 'List Instagram media',
@@ -319,7 +330,9 @@ const listMediaTool = defineTool({
     'Returns a single page by default; set fetchAll to aggregate pages up to the ' +
     "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
     'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
-    'absent when Instagram does not disclose them. An item Instagram returns without ' +
+    'absent when Instagram does not disclose them. ' +
+    ENGAGEMENT_COUNTS_NOTE +
+    'An item Instagram returns without ' +
     'an id is left out, and omittedWithoutId plus note say how many were. ' +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
@@ -467,6 +480,7 @@ const getMediaTool = defineTool({
     "say how many were. If an album's items cannot be read, the detail is still returned with " +
     'children omitted and a note naming the error. ' +
     "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
+    ENGAGEMENT_COUNTS_NOTE +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },

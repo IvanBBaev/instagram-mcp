@@ -913,7 +913,9 @@ test('real McpServer: the published contract of instagram_list_media is pinned e
           'Returns a single page by default; set fetchAll to aggregate pages up to the ' +
           "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
           'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
-          'absent when Instagram does not disclose them. An item Instagram returns without ' +
+          'absent when Instagram does not disclose them. ' +
+          "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
+          'An item Instagram returns without ' +
           'an id is left out, and omittedWithoutId plus note say how many were. ' +
           FB_LOGIN_FIELDS_SENTENCE,
         // Exactly two hints, and no more: an *added* hint is as dangerous as a
@@ -1022,6 +1024,7 @@ test('real McpServer: the published contract of instagram_get_media is pinned ex
           "say how many were. If an album's items cannot be read, the detail is still returned with " +
           'children omitted and a note naming the error. ' +
           "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
+          "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
           FB_LOGIN_FIELDS_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {
@@ -1427,6 +1430,13 @@ test('list_media describes whose media it lists, that stories are not among them
     d,
     'Some fields (like_count, media_url) may be absent when Instagram does not disclose them.',
   );
+  // Meta counts engagement on this media alone. A model that reads an album's
+  // like_count as the total for the post, or a boosted post's as its reach,
+  // reports a number Instagram never claimed (CC-DATA-141).
+  assertMentions(
+    d,
+    "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption.",
+  );
   // A dropped entry is announced, not hidden: without this a model reads a page
   // of eight usable items as the whole page and never looks at `omittedWithoutId`.
   assertMentions(
@@ -1473,6 +1483,10 @@ test('get_media describes the album children, the fencing, and what an error mea
   assertMentions(
     d,
     "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink.",
+  );
+  assertMentions(
+    d,
+    "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption.",
   );
   // For a deleted object, or a story past its 24 hours, the error IS the answer.
   // A model that reads it as a transport failure retries a call that can only

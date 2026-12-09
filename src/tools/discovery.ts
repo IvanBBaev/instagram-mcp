@@ -592,7 +592,7 @@ const getHashtagMediaTool = defineTool({
     "instagram_list_recently_searched_hashtags is Meta's own record. " +
     'recent_media holds only media published in the last 24 hours and is not always in chronological order. ' +
     'Neither edge returns promoted, boosted or ad media. ' +
-    'media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts. ' +
+    'media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts. ' +
     'Results are capped at the server item cap ' +
     '(IG_MAX_ITEMS) with paging.truncated=true when the page exceeded the cap. ' +
     'To read the next page, pass the returned paging.after value back as `after`; ' +
@@ -784,6 +784,8 @@ const discoverBusinessTool = defineTool({
     'mediaPaging.after back as mediaAfter to read the next page (no after: nothing can resume it, ' +
     'and note says why). A media object returned without an id is left out, and ' +
     'omittedWithoutId plus note say how many were.' +
+    ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
+    'owner turned off downloads.' +
     DISCOVERY_HONESTY,
   package: 'discovery',
   paths: ['fb-login'],

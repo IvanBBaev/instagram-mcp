@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_hashtag_media` and `instagram_discover_business` now say that
+  `media_url` is absent on video with copyrighted or licensed audio and on a
+  reel whose owner turned off downloads (CC-DATA-148).
 - `instagram_discover_business` now says that Meta returns no data for an
   age-gated business account, so such a public handle cannot be read
   (CC-DATA-147).

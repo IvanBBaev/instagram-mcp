@@ -996,7 +996,7 @@ test('get_hashtag_media describes the cap, the withheld cursor, and the fencing'
   assertMentions(d, 'Neither edge returns promoted, boosted or ad media.');
   assertMentions(
     d,
-    'media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts.',
+    'media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts.',
   );
   // The truncated flag is the only signal a capped page is incomplete. Describing
   // it inverted makes a model read a full page as cut and a cut page as full.
@@ -1068,6 +1068,14 @@ test('discover_business describes the fencing and the bounded nested media edge'
       'untrusted text; ' +
       'a personal/private/unknown handle returns an error, as does an answer carrying no ' +
       'profile or no account id.',
+  );
+  // CC-DATA-148: Meta omits media_url on video with copyrighted or licensed
+  // audio and on a reel whose owner turned off downloads, on every read of
+  // another user's media. Without it a missing URL reads as a broken post.
+  assertMentions(
+    d,
+    'media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
+      'owner turned off downloads.',
   );
   // CC-DATA-147: Meta's Business Discovery reference says data about age-gated
   // accounts is not returned. Without it a model reads the failure on a public,
@@ -1695,7 +1703,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'its id already in hand, so it spends a slot of the same 30-unique-hashtags per rolling ' +
       '7 days budget instagram_search_hashtag does; the advisory counter instagram_search_hashtag ' +
       "returns does not count these reads, and instagram_list_recently_searched_hashtags is Meta's " +
-      'own record. recent_media holds only media published in the last 24 hours and is not always in chronological order. Neither edge returns promoted, boosted or ad media. media_url is absent on an album and on video Meta withholds for copyright, and like_count is absent when the owner hides like counts. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
+      'own record. recent_media holds only media published in the last 24 hours and is not always in chronological order. Neither edge returns promoted, boosted or ad media. media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
       'paging.truncated=true when the page exceeded the cap. To read the next page, pass the ' +
       'returned paging.after value back as `after`; it is omitted when the cap cut the page ' +
       'mid-way (paging.truncated=true), because no cursor can resume from there (lower `limit` ' +
@@ -1837,6 +1845,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'back as mediaAfter to read the next page (no after: nothing can resume it, and note ' +
       'says why). A media object returned without an id is left out, and omittedWithoutId ' +
       'plus note say how many were.' +
+      ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
+      'owner turned off downloads.' +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
       'dark by default (not in the default `core` selection).',

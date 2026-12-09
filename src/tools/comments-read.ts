@@ -521,8 +521,9 @@ const listTaggedMediaTool = defineTool({
     'List media the operated account has been TAGGED IN (the /tags edge), newest first, ' +
     'cursor-paginated. Note: tags are not @mentions — this lists posts where another account tagged ' +
     'this account in the media, not posts that @mention it (instagram_get_mentioned_media and ' +
-    'instagram_get_mentioned_comment look up an @mention, on Path B only). Captions and ' +
-    'usernames are returned as fenced, untrusted text. ' +
+    'instagram_get_mentioned_comment look up an @mention, on Path B only). ' +
+    "Meta's reference says private media are never returned, so an empty result does not mean " +
+    'nobody tagged the account. Captions and usernames are returned as fenced, untrusted text. ' +
     'An item Instagram returns without an id is left out, and omittedWithoutId plus note say how ' +
     'many were.',
   package: 'comments',

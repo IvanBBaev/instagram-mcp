@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_tagged_media` no longer lets an empty page read as "nobody
+  tagged the account": Meta's IG User Tags reference says private media are
+  never returned on the `/tags` edge. The description now says so
+  (CC-DATA-144).
 - `instagram_search_hashtag` refuses a hashtag containing an emoji before
   calling Graph: Meta's reference says emoji are not supported in a hashtag
   query, and a queried hashtag counts against the 30-unique budget

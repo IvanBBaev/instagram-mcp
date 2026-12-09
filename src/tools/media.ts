@@ -319,6 +319,15 @@ const ENGAGEMENT_COUNTS_NOTE =
   'neither includes engagement on promoted copies of the post, and comments_count includes ' +
   'replies but not the caption. ';
 
+/**
+ * Meta's IG Media reference: `media_url` is omitted on any video carrying
+ * copyrighted or licensed audio, Instagram library audio included, and this
+ * applies to the app user's own media too (CC-DATA-146).
+ */
+const OWN_MEDIA_URL_NOTE =
+  'Meta omits media_url on any video with copyrighted or licensed audio, including audio from ' +
+  "Instagram's library and the account's own media. ";
+
 const listMediaTool = defineTool({
   name: 'instagram_list_media',
   title: 'List Instagram media',
@@ -334,6 +343,7 @@ const listMediaTool = defineTool({
     ENGAGEMENT_COUNTS_NOTE +
     'An item Instagram returns without ' +
     'an id is left out, and omittedWithoutId plus note say how many were. ' +
+    OWN_MEDIA_URL_NOTE +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },
@@ -420,6 +430,7 @@ const listStoriesTool = defineTool({
     'comments_count, and other fields (media_url) may be absent when Instagram does not disclose ' +
     'them. An item Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     'say how many were. ' +
+    OWN_MEDIA_URL_NOTE +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },
@@ -483,6 +494,7 @@ const getMediaTool = defineTool({
     'children omitted and a note naming the error. ' +
     "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
     ENGAGEMENT_COUNTS_NOTE +
+    OWN_MEDIA_URL_NOTE +
     FB_LOGIN_FIELDS_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },

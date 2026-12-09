@@ -917,6 +917,7 @@ test('real McpServer: the published contract of instagram_list_media is pinned e
           "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
           'An item Instagram returns without ' +
           'an id is left out, and omittedWithoutId plus note say how many were. ' +
+          "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
           FB_LOGIN_FIELDS_SENTENCE,
         // Exactly two hints, and no more: an *added* hint is as dangerous as a
         // dropped one. `destructiveHint: false` or `idempotentHint: true` on a
@@ -1025,6 +1026,7 @@ test('real McpServer: the published contract of instagram_get_media is pinned ex
           'children omitted and a note naming the error. ' +
           "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
           "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
+          "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
           FB_LOGIN_FIELDS_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {
@@ -1465,6 +1467,20 @@ test('list_media describes whose media it lists, that stories are not among them
   );
 });
 
+test('media tools say Meta omits media_url on video with licensed audio, own media included (CC-DATA-146)', () => {
+  // Meta's IG Media reference: media_url is omitted for video with copyrighted
+  // or licensed audio, Instagram library audio included, on all video media,
+  // the app user's own too. Without it a model reports the account's own reel
+  // as broken or unpublished when the URL is missing.
+  for (const name of ['instagram_list_media', 'instagram_list_stories', 'instagram_get_media']) {
+    assertMentions(
+      tool(name).description,
+      'Meta omits media_url on any video with copyrighted or licensed audio, including audio from ' +
+        "Instagram's library and the account's own media.",
+    );
+  }
+});
+
 test('list_stories says which live stories the stories edge never lists (CC-DATA-142)', () => {
   const d = tool('instagram_list_stories').description;
   // Meta's IG User Stories reference excludes these. Without it a model reads an
@@ -1793,6 +1809,7 @@ test('real McpServer: the published contract of instagram_list_stories is pinned
           'comments_count, and other fields (media_url) may be absent when Instagram does not disclose ' +
           'them. An item Instagram returns without an id is left out, and omittedWithoutId plus note ' +
           'say how many were. ' +
+          "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
           FB_LOGIN_FIELDS_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {

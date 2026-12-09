@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_media`, `instagram_list_stories` and `instagram_get_media`
+  now say that Meta omits `media_url` on any video with copyrighted or licensed
+  audio, Instagram library audio and the account's own media included
+  (CC-DATA-146).
 - `instagram_list_tagged_media` and `instagram_get_mentioned_media` now say
   when `media_url` is absent: Meta omits it on video with copyrighted or
   licensed audio and on a reel whose owner turned off downloads (CC-DATA-145).

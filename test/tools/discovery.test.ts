@@ -1069,6 +1069,14 @@ test('discover_business describes the fencing and the bounded nested media edge'
       'a personal/private/unknown handle returns an error, as does an answer carrying no ' +
       'profile or no account id.',
   );
+  // CC-DATA-147: Meta's Business Discovery reference says data about age-gated
+  // accounts is not returned. Without it a model reads the failure on a public,
+  // age-gated brand as a typo in the handle or a private account.
+  assertMentions(
+    d,
+    "Meta's reference says no data is returned for an age-gated business account, so such a " +
+      'handle cannot be read here even though it is public.',
+  );
   assertMentions(
     describeOf(spec.input, 'mediaAfter'),
     'The cursor is opaque, so one taken from a different username is not detected.',
@@ -1821,7 +1829,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'Username, name, biography, website, and captions are returned as fenced, untrusted ' +
       'text; a ' +
       'personal/private/unknown handle returns an error, as does an answer carrying no ' +
-      'profile or no account id. When mediaLimit exceeds the cap, ' +
+      'profile or no account id. ' +
+      "Meta's reference says no data is returned for an age-gated business account, so such a " +
+      'handle cannot be read here even though it is public. When mediaLimit exceeds the cap, ' +
       'mediaLimitApplied carries the number actually requested and note says so. ' +
       'mediaPaging.truncated=true means the media list may continue: pass mediaPaging.after ' +
       'back as mediaAfter to read the next page (no after: nothing can resume it, and note ' +

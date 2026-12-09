@@ -777,6 +777,8 @@ const discoverBusinessTool = defineTool({
     'cap (IG_MAX_ITEMS). Username, name, biography, website, and captions are ' +
     'returned as fenced, untrusted text; a personal/private/unknown handle returns an error, as ' +
     'does an answer carrying no profile or no account id. ' +
+    "Meta's reference says no data is returned for an age-gated business account, so such a " +
+    'handle cannot be read here even though it is public. ' +
     'When mediaLimit exceeds the cap, mediaLimitApplied carries the number actually requested ' +
     'and note says so. mediaPaging.truncated=true means the media list may continue: pass ' +
     'mediaPaging.after back as mediaAfter to read the next page (no after: nothing can resume it, ' +

@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_discover_business` now says that Meta returns no data for an
+  age-gated business account, so such a public handle cannot be read
+  (CC-DATA-147).
 - `instagram_list_media`, `instagram_list_stories` and `instagram_get_media`
   now say that Meta omits `media_url` on any video with copyrighted or licensed
   audio, Instagram library audio and the account's own media included

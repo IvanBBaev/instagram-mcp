@@ -126,7 +126,7 @@
     },
     {
       "name": "instagram_list_tagged_media",
-      "description": "List media the operated account has been TAGGED IN (the /tags edge), newest first, cursor-paginated."
+      "description": "List media the operated account has been TAGGED IN (the /tags edge), cursor-paginated, in the order Instagram returns them: Meta's reference documents no ordering, so sort by timestamp rather than reading the first item as the newest."
     },
     {
       "name": "instagram_get_mentioned_media",

@@ -525,8 +525,9 @@ const listTaggedMediaTool = defineTool({
   name: 'instagram_list_tagged_media',
   title: 'List tagged media',
   description:
-    'List media the operated account has been TAGGED IN (the /tags edge), newest first, ' +
-    'cursor-paginated. Note: tags are not @mentions — this lists posts where another account tagged ' +
+    'List media the operated account has been TAGGED IN (the /tags edge), cursor-paginated, in ' +
+    "the order Instagram returns them: Meta's reference documents no ordering, so sort by " +
+    'timestamp rather than reading the first item as the newest. Note: tags are not @mentions — this lists posts where another account tagged ' +
     'this account in the media, not posts that @mention it (instagram_get_mentioned_media and ' +
     'instagram_get_mentioned_comment look up an @mention, on Path B only). ' +
     "Meta's reference says private media are never returned, so an empty result does not mean " +
@@ -554,7 +555,7 @@ const listTaggedMediaTool = defineTool({
       .optional()
       .describe(
         "Opaque pagination cursor from a previous response's paging.after. Omit to start from the " +
-          'most recently tagged media.',
+          'first page.',
       ),
     fetchAll: z
       .boolean()

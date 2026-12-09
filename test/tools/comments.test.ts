@@ -1607,8 +1607,9 @@ test('list_tagged_media describes the /tags edge and that tags are not @mentions
   const d = spec.description;
   assertMentions(
     d,
-    'List media the operated account has been TAGGED IN (the /tags edge), newest first, ' +
-      'cursor-paginated.',
+    'List media the operated account has been TAGGED IN (the /tags edge), cursor-paginated, in ' +
+      "the order Instagram returns them: Meta's reference documents no ordering, so sort by " +
+      'timestamp rather than reading the first item as the newest.',
   );
   // The one sentence that keeps this tool from answering the wrong question. Read
   // the other way, "who mentioned us this week?" is answered off an edge that
@@ -1636,7 +1637,7 @@ test('list_tagged_media describes the /tags edge and that tags are not @mentions
   assertMentions(
     describeOf(spec.input, 'after'),
     "Opaque pagination cursor from a previous response's paging.after. Omit to start from the " +
-      'most recently tagged media.',
+      'first page.',
   );
   assertMentions(
     describeOf(spec.input, 'fetchAll'),
@@ -2330,7 +2331,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_list_tagged_media',
     title: 'List tagged media',
     description:
-      "List media the operated account has been TAGGED IN (the /tags edge), newest first, cursor-paginated. Note: tags are not @mentions — this lists posts where another account tagged this account in the media, not posts that @mention it (instagram_get_mentioned_media and instagram_get_mentioned_comment look up an @mention, on Path B only). Meta's reference says private media are never returned, so an empty result does not mean nobody tagged the account. media_url is absent on video with copyrighted or licensed audio and on a reel whose owner turned off downloads. Captions and usernames are returned as fenced, untrusted text. An item Instagram returns without an id is left out, and omittedWithoutId plus note say how many were.",
+      "List media the operated account has been TAGGED IN (the /tags edge), cursor-paginated, in the order Instagram returns them: Meta's reference documents no ordering, so sort by timestamp rather than reading the first item as the newest. Note: tags are not @mentions — this lists posts where another account tagged this account in the media, not posts that @mention it (instagram_get_mentioned_media and instagram_get_mentioned_comment look up an @mention, on Path B only). Meta's reference says private media are never returned, so an empty result does not mean nobody tagged the account. media_url is absent on video with copyrighted or licensed audio and on a reel whose owner turned off downloads. Captions and usernames are returned as fenced, untrusted text. An item Instagram returns without an id is left out, and omittedWithoutId plus note say how many were.",
     annotations: {
       readOnlyHint: true,
       openWorldHint: true,
@@ -2349,7 +2350,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           type: 'string',
           minLength: 1,
           description:
-            "Opaque pagination cursor from a previous response's paging.after. Omit to start from the most recently tagged media.",
+            "Opaque pagination cursor from a previous response's paging.after. Omit to start from the first page.",
         },
         fetchAll: {
           type: 'boolean',

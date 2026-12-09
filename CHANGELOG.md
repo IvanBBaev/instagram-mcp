@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_tagged_media` no longer says it lists newest first: Meta's
+  IG User Tags reference documents no ordering. The description now tells the
+  caller to sort by `timestamp` (CC-DATA-149).
 - `instagram_get_hashtag_media` and `instagram_discover_business` now say that
   `media_url` is absent on video with copyrighted or licensed audio and on a
   reel whose owner turned off downloads (CC-DATA-148).

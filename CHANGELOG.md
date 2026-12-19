@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_mentioned_media` now says Meta strips the `@` from each
+  mention in a caption the operated account did not write, so a caller
+  matches the handle without it (CC-DATA-150).
 - `instagram_get_online_followers` now says Meta does not return the metric
   for an account with fewer than 100 followers, and no longer calls it
   deprecated: Meta's current reference lists it with no deprecation note

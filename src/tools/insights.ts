@@ -507,7 +507,7 @@ const onlineFollowersTool = defineTool({
   name: 'instagram_get_online_followers',
   title: 'Get online followers',
   description:
-    'Hourly distribution of when the account\'s followers are online (GET /{ig-id}/insights?metric=online_followers&period=lifetime). Data covers the last 30 days only. This metric is on the deprecation watch-list (present in the legacy reference, absent from the current docs tree) and may return a "metric no longer available" error in future API versions. When Instagram returns no online_followers data, missingMetrics and note say so rather than an empty metrics list standing alone.',
+    "Hourly distribution of when the account's followers are online (GET /{ig-id}/insights?metric=online_followers&period=lifetime). Data covers the last 30 days only. Meta's reference says the metric is not returned for an account with fewer than 100 followers. When Instagram returns no online_followers data, missingMetrics and note say so rather than an empty metrics list standing alone.",
   package: PACKAGE,
   annotations: readOnly,
   input: onlineFollowersInput,

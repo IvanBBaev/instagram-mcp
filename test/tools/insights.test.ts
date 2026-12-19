@@ -172,7 +172,7 @@ test('each description states the operational limit a caller has to plan around'
 
   const online = describe('instagram_get_online_followers');
   assert.ok(online.includes('last 30 days only'), online);
-  assert.ok(online.includes('deprecation watch-list'), online);
+  assert.ok(online.includes('fewer than 100 followers'), online);
 });
 
 test('every input field is described', () => {
@@ -1239,7 +1239,7 @@ test('audience demographics describes the 100-follower floor and that it takes a
   );
 });
 
-test('online followers describes its 30-day window and its own deprecation risk', () => {
+test('online followers describes its 30-day window and its 100-follower floor (CC-INS-34)', () => {
   const spec = toolByName('instagram_get_online_followers');
   const d = spec.description;
   assertMentions(
@@ -1251,14 +1251,13 @@ test('online followers describes its 30-day window and its own deprecation risk'
   // covers 30 days, and a model that charts it as the account's history draws a
   // conclusion about a year from one month of data.
   assertMentions(d, 'Data covers the last 30 days only.');
-  // This tool can start failing without anything here changing. Saying so is
-  // what lets a model report a removed metric as removed instead of retrying it
-  // or blaming the token.
+  // A small account gets no online_followers row at all. Saying why is what
+  // lets a model report "too few followers" instead of a fault or an empty
+  // audience (CC-INS-34).
   assertMentions(
     d,
-    'This metric is on the deprecation watch-list (present in the legacy reference, absent ' +
-      'from the current docs tree) and may return a "metric no longer available" error in ' +
-      'future API versions.',
+    "Meta's reference says the metric is not returned for an account with fewer than 100 " +
+      'followers.',
   );
 
   // No arguments at all: the description is the entire model-facing contract,
@@ -1708,9 +1707,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     description:
       "Hourly distribution of when the account's followers are online " +
       '(GET /{ig-id}/insights?metric=online_followers&period=lifetime). Data covers the last ' +
-      '30 days only. This metric is on the deprecation watch-list (present in the legacy ' +
-      'reference, absent from the current docs tree) and may return a "metric no longer ' +
-      'available" error in future API versions. When Instagram returns no online_followers ' +
+      "30 days only. Meta's reference says the metric is not returned for an account with " +
+      'fewer than 100 followers. When Instagram returns no online_followers ' +
       'data, missingMetrics and note say so rather than an empty metrics list standing alone.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     // This tool takes no arguments of its own, so the published input carries

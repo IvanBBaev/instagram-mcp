@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_online_followers` now says Meta does not return the metric
+  for an account with fewer than 100 followers, and no longer calls it
+  deprecated: Meta's current reference lists it with no deprecation note
+  (CC-INS-34).
 - `instagram_list_comments`, `instagram_list_comment_replies` and
   `instagram_get_comment` now request the comment's `from` and use its
   `username` when Graph discloses the author only there; an explicitly

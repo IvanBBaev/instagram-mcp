@@ -342,7 +342,7 @@ const accountInsightsTool = defineTool({
   name: 'instagram_get_account_insights',
   title: 'Get account insights',
   description:
-    "Account-level insights for the operated Instagram professional account (GET /{ig-id}/insights). Uses the post-2025 views-centric metric set. Returns aggregated totals by default; time ranges are bounded by Meta's 90-day retention. A requested metric Instagram returned no data for is listed in missingMetrics and explained in notes; it is absent, not zero. Credentials are stripped from the paging URLs.",
+    "Account-level insights for the operated Instagram professional account (GET /{ig-id}/insights). Uses the post-2025 views-centric metric set. Returns aggregated totals by default; time ranges are bounded by Meta's 90-day retention, and figures can lag up to 48 hours, so the most recent day may read low. A requested metric Instagram returned no data for is listed in missingMetrics and explained in notes; it is absent, not zero. Credentials are stripped from the paging URLs.",
   package: PACKAGE,
   annotations: readOnly,
   input: accountInsightsInput,
@@ -472,7 +472,7 @@ const audienceDemographicsTool = defineTool({
   name: 'instagram_get_audience_demographics',
   title: 'Get audience demographics',
   description:
-    'Follower / engaged-audience demographics for the operated account (GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe and an account with at least 100 followers; below that threshold Meta returns an error naming the 100-follower rule. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
+    'Follower / engaged-audience demographics for the operated account (GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe and an account with at least 100 followers; below that threshold Meta returns an error naming the 100-follower rule. Meta returns only the top 45 values of each breakdown and counts only the people it has demographic data for, so the values can sum to less than the follower count. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
   package: PACKAGE,
   annotations: readOnly,
   input: audienceDemographicsInput,

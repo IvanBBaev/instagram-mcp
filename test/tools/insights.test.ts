@@ -1077,7 +1077,8 @@ test('account insights describes the post-2025 set, the default shape and the re
   assertMentions(d, 'Uses the post-2025 views-centric metric set.');
   assertMentions(
     d,
-    "Returns aggregated totals by default; time ranges are bounded by Meta's 90-day retention.",
+    "Returns aggregated totals by default; time ranges are bounded by Meta's 90-day retention, " +
+      'and figures can lag up to 48 hours',
   );
 
   const metrics = describeOf(spec.input, 'metrics');
@@ -1236,6 +1237,29 @@ test('audience demographics describes the 100-follower floor and that it takes a
   assertMentions(
     timeframe,
     'engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six.',
+  );
+});
+
+test('audience demographics says Meta returns the top 45 values and undercounts (CC-INS-35)', () => {
+  // Meta's IG User Insights limitations: demographic metrics return only the
+  // top 45 performers and count only viewers with demographic data. A model
+  // that sums the buckets and compares them to the follower count reports a
+  // discrepancy that is Meta's documented behaviour.
+  assertMentions(
+    toolByName('instagram_get_audience_demographics').description,
+    'Meta returns only the top 45 values of each breakdown and counts only the people it has ' +
+      'demographic data for, so the values can sum to less than the follower count.',
+  );
+});
+
+test('account insights says figures can lag up to 48 hours (CC-INS-36)', () => {
+  // Meta's IG User Insights limitations: data used to calculate metrics may be
+  // delayed up to 48 hours. The default snapshot reads the last 24 h, so a
+  // model reports a quiet day where the figures simply are not in yet.
+  assertMentions(
+    toolByName('instagram_get_account_insights').description,
+    "time ranges are bounded by Meta's 90-day retention, and figures can lag up to 48 hours, " +
+      'so the most recent day may read low.',
   );
 });
 
@@ -1434,7 +1458,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     description:
       'Account-level insights for the operated Instagram professional account ' +
       '(GET /{ig-id}/insights). Uses the post-2025 views-centric metric set. Returns aggregated ' +
-      "totals by default; time ranges are bounded by Meta's 90-day retention. A requested " +
+      "totals by default; time ranges are bounded by Meta's 90-day retention, and figures can " +
+      'lag up to 48 hours, so the most recent day may read low. A requested ' +
       'metric Instagram returned no data for is listed in missingMetrics and explained in ' +
       'notes; it is absent, not zero. Credentials are stripped from the paging URLs.',
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -1646,7 +1671,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'Follower / engaged-audience demographics for the operated account ' +
       '(GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe and an ' +
       'account with at least 100 followers; below that threshold Meta returns an error naming ' +
-      'the 100-follower rule. A requested metric Instagram returned no data for is listed in ' +
+      'the 100-follower rule. Meta returns only the top 45 values of each breakdown and counts ' +
+      'only the people it has demographic data for, so the values can sum to less than the ' +
+      'follower count. A requested metric Instagram returned no data for is listed in ' +
       'missingMetrics and explained in note; it is absent, not zero.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     inputSchema: {

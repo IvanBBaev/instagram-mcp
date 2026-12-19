@@ -236,6 +236,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_account_insights` now says its figures can lag up to 48
+  hours, so the most recent day may read low, as `instagram_get_media_insights`
+  already did (CC-INS-36).
+- `instagram_get_audience_demographics` now says Meta returns only the top 45
+  values of each breakdown and counts only people it has demographic data
+  for, so the values can sum to less than the follower count (CC-INS-35).
 - `instagram_get_mentioned_media` now says Meta strips the `@` from each
   mention in a caption the operated account did not write, so a caller
   matches the handle without it (CC-DATA-150).

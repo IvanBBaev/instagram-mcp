@@ -1399,7 +1399,13 @@ test('real McpServer: the published contract of instagram_get_account is pinned 
         outputSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string', description: 'The Instagram professional-account ID.' },
+            id: {
+              type: 'string',
+              description:
+                'The account ID Instagram returned for the read. On the Instagram-login path Meta ' +
+                'documents this id as the app-scoped user ID, which can differ from the ' +
+                'professional-account user_id that login stores as IG_ACCOUNT_ID and that webhooks carry.',
+            },
             username: { type: 'string', description: 'IG handle (fenced untrusted text).' },
             name: { type: 'string', description: 'Display name (fenced untrusted text).' },
             biography: {
@@ -1686,6 +1692,22 @@ test('get_account describes whose profile it reads, and that absent is not empty
     d,
     'Username, name, biography and website are account-controlled free text and are returned ' +
       'inside an untrusted content fence.',
+  );
+});
+
+test('get_account says its id is the app-scoped id on Instagram Login, not user_id (CC-AUTH-84)', () => {
+  // Meta's Instagram Login guide: `id` is "the app user's app-scoped ID" and
+  // `user_id` is the Instagram professional account ID, the one webhooks carry.
+  // The field was described as the professional-account ID, so a model would
+  // match it against IG_ACCOUNT_ID or a webhook's id and see two accounts.
+  const output = tool('instagram_get_account').output ?? {};
+  const d = output.id?.description ?? '';
+  assertMentions(d, 'The account ID Instagram returned for the read.');
+  assertMentions(
+    d,
+    'On the Instagram-login path Meta documents this id as the app-scoped user ID, which can ' +
+      'differ from the professional-account user_id that login stores as IG_ACCOUNT_ID and that ' +
+      'webhooks carry.',
   );
 });
 

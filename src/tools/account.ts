@@ -107,7 +107,13 @@ const getAccountTool = defineTool({
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {},
   output: {
-    id: z.string().describe('The Instagram professional-account ID.'),
+    id: z
+      .string()
+      .describe(
+        'The account ID Instagram returned for the read. On the Instagram-login path Meta ' +
+          'documents this id as the app-scoped user ID, which can differ from the ' +
+          'professional-account user_id that login stores as IG_ACCOUNT_ID and that webhooks carry.',
+      ),
     username: z.string().optional().describe('IG handle (fenced untrusted text).'),
     name: z.string().optional().describe('Display name (fenced untrusted text).'),
     biography: z.string().optional().describe('Profile biography (fenced untrusted text).'),

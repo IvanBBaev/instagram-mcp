@@ -270,6 +270,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asked on an `ig-login` profile (CC-INS-38).
 - `instagram_get_media_insights` now says `facebook_views` errors for media
   not shared to Facebook, as `crossposted_views` does (CC-INS-37).
+- `instagram_get_account` now says its `id` is the id Instagram returned,
+  which on Path A Meta documents as the app-scoped user ID, not necessarily
+  the professional-account `user_id` that `login` stores as `IG_ACCOUNT_ID`
+  and webhooks carry (CC-AUTH-84).
 - `refresh` now refuses, before anything is sent, a token whose recorded
   expiry has passed (Meta refreshes only an unexpired long-lived token; run
   `login`), and on Path A a token recorded as less than 24 hours old, naming

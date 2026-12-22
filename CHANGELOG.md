@@ -253,6 +253,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_create_media_container` now refuses `caption` and `locationId`
   on a carousel child (`isCarouselItem: true`), which Meta does not support
   there; they belong on the album container (CC-PUB-68).
+- `instagram_get_media_insights` now says Meta marks `link_clicks` and
+  `reposts` as not available with Instagram Login; they are still sent as
+  asked on an `ig-login` profile (CC-INS-38).
+- `instagram_get_media_insights` now says `facebook_views` errors for media
+  not shared to Facebook, as `crossposted_views` does (CC-INS-37).
 - `instagram_list_comments` now says that on a post boosted as an ad the
   listing also includes the comments on the ad, which the post's
   `comments_count` leaves out (CC-COM-30).

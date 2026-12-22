@@ -1398,6 +1398,30 @@ const PUBLISHED_METRIC_ROW = {
   additionalProperties: {},
 };
 
+test('media insights says facebook_views errors for media not shared to Facebook (CC-INS-37)', () => {
+  // Meta's media-insights metrics table: facebook_views "Throws if the media is
+  // not shared to Facebook", the same note crossposted_views carries. Only the
+  // latter was named, and facebook_views was described as applying to all three
+  // types with no condition.
+  assertMentions(
+    describeOf(toolByName('instagram_get_media_insights').input, 'metrics'),
+    '"reposts" and "facebook_views" apply to all three (facebook_views, like ' +
+      'crossposted_views, errors for media not shared to Facebook).',
+  );
+});
+
+test('media insights says link_clicks and reposts are not available with Instagram Login (CC-INS-38)', () => {
+  // Meta's media-insights metrics table marks link_clicks and reposts "Not
+  // available for the Instagram API with Instagram Login". Only the total_*
+  // metrics were named as Facebook Login only.
+  assertMentions(
+    describeOf(toolByName('instagram_get_media_insights').input, 'metrics'),
+    "Meta's reference also marks link_clicks and reposts as not available with Instagram " +
+      'Login; they are not refused before the call, so on an ig-login profile ask for them ' +
+      'apart from other metrics.',
+  );
+});
+
 /**
  * The exact contract the four insights tools publish, transcribed by hand from
  * src/tools/insights.ts rather than captured from the running server: an
@@ -1624,11 +1648,15 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             '"crossposted_views", "reels_skip_rate", "ig_reels_avg_watch_time" and ' +
             '"ig_reels_video_view_total_time" are reels-only (crossposted_views errors for a ' +
             'reel not shared to Facebook); "follows", "profile_visits" and "profile_activity" ' +
-            'are feed and story only; "reposts" and "facebook_views" apply to all three. A ' +
-            'metric invalid for the named type is refused. total_views, total_likes, ' +
-            'total_comments are Facebook Login only and are refused on an ig-login profile ' +
-            '(total_views for all three types; total_likes and total_comments for feed posts ' +
-            'and reels). These newer metrics are opt-in and never part of a default.',
+            'are feed and story only; "reposts" and "facebook_views" apply to all three ' +
+            '(facebook_views, like crossposted_views, errors for media not shared to ' +
+            'Facebook). A metric invalid for the named type is refused. total_views, ' +
+            'total_likes, total_comments are Facebook Login only and are refused on an ' +
+            'ig-login profile (total_views for all three types; total_likes and ' +
+            "total_comments for feed posts and reels). Meta's reference also marks link_clicks " +
+            'and reposts as not available with Instagram Login; they are not refused before ' +
+            'the call, so on an ig-login profile ask for them apart from other metrics. These ' +
+            'newer metrics are opt-in and never part of a default.',
         },
         media_product_type: {
           type: 'string',

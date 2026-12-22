@@ -253,6 +253,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_create_media_container` now refuses `caption` and `locationId`
   on a carousel child (`isCarouselItem: true`), which Meta does not support
   there; they belong on the album container (CC-PUB-68).
+- `instagram_get_media_insights` now says the story `replies` metric is 0 for
+  a story created by a user in Europe or Japan and never counts replies from
+  users there, so it can read lower than the replies a story got (CC-INS-41).
 - `instagram_get_audience_demographics` now says that for
   `engaged_audience_demographics` Meta defines `this_month` as the last 30
   days and `this_week` as the last 7 days, not calendar periods, and returns

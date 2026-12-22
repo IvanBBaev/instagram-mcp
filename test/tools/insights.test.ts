@@ -1444,6 +1444,18 @@ test('audience demographics says what this_month and this_week mean and the 100-
   );
 });
 
+test('media insights says story replies are 0 for stories from Europe or Japan (CC-INS-41)', () => {
+  // Meta's story limitations: "For Stories created by users in Europe and
+  // Japan, the replies metric now returns a value of 0", and replies made by
+  // users there are not counted. The STORY default carries replies, so a model
+  // read that 0 as a story nobody answered.
+  assertMentions(
+    toolByName('instagram_get_media_insights').description,
+    'The replies metric is 0 for a story created by a user in Europe or Japan and never ' +
+      'counts replies from users there, so it can read lower than the replies the story got.',
+  );
+});
+
 /**
  * The exact contract the four insights tools publish, transcribed by hand from
  * src/tools/insights.ts rather than captured from the running server: an
@@ -1619,7 +1631,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'rejected client-side. Insights on media created before the account became professional, ' +
       'or on an expired story, may return empty or error. A story with fewer than 5 viewers ' +
       'is refused with code 10 ("Not enough viewers"): the error is labelled permission, but no ' +
-      'scope is missing, so re-authenticating does not help. Carousel children have no insights, ' +
+      'scope is missing, so re-authenticating does not help. The replies metric is 0 for a ' +
+      'story created by a user in Europe or Japan and never counts replies from users there, ' +
+      'so it can read lower than the replies the story got. Carousel children have no insights, ' +
       'and figures can lag up to 48 hours. A requested metric Instagram ' +
       'returned no data for is listed in missingMetrics and explained in note; it is absent, ' +
       'not zero.',

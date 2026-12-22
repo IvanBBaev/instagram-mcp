@@ -477,6 +477,17 @@ const UNREADABLE_SEARCH_NOTE =
   'Instagram answered the search in a shape that is not a list, so no match could be read — ' +
   'an empty ids is not proof that no hashtag matched; retry later';
 
+/**
+ * Meta's IG Media reference: a caption excludes the `@` symbol "unless the app
+ * user can perform admin-equivalent tasks on the Facebook Page connected to the
+ * Instagram account used to create the caption". Hashtag and business-discovery
+ * media are, as a rule, another account's (CC-DATA-151).
+ */
+const OTHER_ACCOUNT_CAPTION_NOTE =
+  " Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+  'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
+  "another account's caption match a mentioned handle without the @.";
+
 const searchHashtagTool = defineTool({
   name: 'instagram_search_hashtag',
   title: 'Search Instagram hashtag',
@@ -490,6 +501,9 @@ const searchHashtagTool = defineTool({
     'searches only, not instagram_get_hashtag_media reads, which Meta also counts. ' +
     "Meta's reference says emoji are not supported in a hashtag query, so a hashtag containing " +
     'one is refused before any call. ' +
+    "Meta's reference says a query that includes a hashtag Meta deems sensitive or offensive " +
+    'is answered with a generic error, so a generic error on a search may be that refusal, ' +
+    'which no retry of the same hashtag changes. ' +
     'A match Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     'say how many were.' +
     DISCOVERY_HONESTY,
@@ -604,6 +618,7 @@ const getHashtagMediaTool = defineTool({
     'page that is not a list, nothing on it is read: paging.truncated=true, note says so, and ' +
     'paging.after is the cursor you sent (none on a first page) so that page can be retried. ' +
     'An item returned without an id is left out, and omittedWithoutId plus note say how many were.' +
+    OTHER_ACCOUNT_CAPTION_NOTE +
     DISCOVERY_HONESTY,
   package: 'discovery',
   paths: ['fb-login'],
@@ -786,6 +801,7 @@ const discoverBusinessTool = defineTool({
     'omittedWithoutId plus note say how many were.' +
     ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
     'owner turned off downloads.' +
+    OTHER_ACCOUNT_CAPTION_NOTE +
     DISCOVERY_HONESTY,
   package: 'discovery',
   paths: ['fb-login'],

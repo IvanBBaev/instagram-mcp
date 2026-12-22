@@ -286,6 +286,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `login`), and on Path A a token recorded as less than 24 hours old, naming
   the first instant a refresh can succeed. A bare hand-set record is not
   acted on (CC-AUTH-82, CC-AUTH-83).
+- `instagram_search_hashtag` now says Meta answers a query including a
+  hashtag it deems sensitive or offensive with a generic error, which no retry
+  of the same hashtag changes (CC-DATA-155).
+- `instagram_list_media`, `instagram_list_stories` and `instagram_get_media`
+  now say Meta serves `reposts_count`, `saved_count` and `shares_count` only
+  on feed posts and reels, never on a story, `saved_count` only to the media's
+  owner or an accepted collaborator, and `media_audio_type` only on video
+  (CC-DATA-154).
+- `instagram_list_media` now says Meta's media edge returns at most the
+  10,000 most recently created media, so older posts cannot be listed
+  (CC-DATA-153).
+- `instagram_get_media` now says Meta serves a live video only while it is
+  being broadcast and never serves media owned by a personal account
+  (CC-DATA-152).
+- `instagram_list_media`, `instagram_list_stories`, `instagram_get_media`,
+  `instagram_get_hashtag_media` and `instagram_discover_business` now say Meta
+  leaves the `@` out of mentions in a caption unless the token's user can
+  perform admin-equivalent tasks on the Page of the account that wrote it, so
+  a mentioned handle is matched without it (CC-DATA-151).
 - `instagram_list_comments` now says that on a post boosted as an ad the
   listing also includes the comments on the ad, which the post's
   `comments_count` leaves out (CC-COM-30).

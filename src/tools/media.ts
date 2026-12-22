@@ -309,6 +309,28 @@ const FB_LOGIN_FIELDS_NOTE =
   '(ig-login) profile never requests them.';
 
 /**
+ * Meta's IG Media reference scopes the Path B fields: `reposts_count`,
+ * `saved_count` and `shares_count` are "Available for FEED and REELS media",
+ * `saved_count` is "Only accessible by the media owner or an accepted
+ * collaborator", and `media_audio_type` is "Returned only for video media such
+ * as Reels" (CC-DATA-154).
+ */
+const FB_LOGIN_FIELDS_SCOPE_NOTE =
+  ' Meta serves the three counts only on feed posts and reels, never on a story, and saved_count ' +
+  "only to the media's owner or an accepted collaborator; media_audio_type is returned only " +
+  'for video.';
+
+/**
+ * Meta's IG Media reference: a caption excludes the `@` symbol "unless the app
+ * user can perform admin-equivalent tasks on the Facebook Page connected to the
+ * Instagram account used to create the caption" (CC-DATA-151).
+ */
+const CAPTION_MENTION_NOTE =
+  "Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+  'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so match ' +
+  'a mentioned handle without the @. ';
+
+/**
  * What Meta's IG Media reference says the two engagement counts cover: the
  * target media only, without its album children, its caption or promoted
  * copies, and with replies (CC-DATA-141).
@@ -338,13 +360,17 @@ const listMediaTool = defineTool({
     'read those with instagram_list_stories. ' +
     'Returns a single page by default; set fetchAll to aggregate pages up to the ' +
     "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
+    "Meta's reference says this edge returns at most the 10,000 most recently created media, so " +
+    "an account's older posts beyond those cannot be listed here. " +
     'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
     'absent when Instagram does not disclose them. ' +
     ENGAGEMENT_COUNTS_NOTE +
     'An item Instagram returns without ' +
     'an id is left out, and omittedWithoutId plus note say how many were. ' +
     OWN_MEDIA_URL_NOTE +
-    FB_LOGIN_FIELDS_NOTE,
+    CAPTION_MENTION_NOTE +
+    FB_LOGIN_FIELDS_NOTE +
+    FB_LOGIN_FIELDS_SCOPE_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {
@@ -431,7 +457,9 @@ const listStoriesTool = defineTool({
     'them. An item Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     'say how many were. ' +
     OWN_MEDIA_URL_NOTE +
-    FB_LOGIN_FIELDS_NOTE,
+    CAPTION_MENTION_NOTE +
+    FB_LOGIN_FIELDS_NOTE +
+    FB_LOGIN_FIELDS_SCOPE_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {
@@ -489,13 +517,17 @@ const getMediaTool = defineTool({
     'Fetch a single media object by id, including its carousel children (album items) under `children`. ' +
     'The caption is returned as fenced, untrusted text. Fields Instagram does not disclose are omitted ' +
     'rather than nulled; a deleted object or an expired story (stories last 24h) returns an error. ' +
+    "Meta's reference says a live video can be read only while it is being broadcast, and only " +
+    "media owned by a professional account can be read, never a personal account's. " +
     'A carousel child Instagram returns without an id is left out, and omittedWithoutId plus note ' +
     "say how many were. If an album's items cannot be read, the detail is still returned with " +
     'children omitted and a note naming the error. ' +
     "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
     ENGAGEMENT_COUNTS_NOTE +
     OWN_MEDIA_URL_NOTE +
-    FB_LOGIN_FIELDS_NOTE,
+    CAPTION_MENTION_NOTE +
+    FB_LOGIN_FIELDS_NOTE +
+    FB_LOGIN_FIELDS_SCOPE_NOTE,
   package: 'media',
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {

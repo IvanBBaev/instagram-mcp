@@ -873,6 +873,18 @@ const FB_LOGIN_FIELDS_SENTENCE =
   'shares_count and media_audio_type when Instagram discloses them; an Instagram Login ' +
   '(ig-login) profile never requests them.';
 
+/** Meta's scope for the Path B fields, appended after them (CC-DATA-154). */
+const FB_LOGIN_SCOPE_SENTENCE =
+  ' Meta serves the three counts only on feed posts and reels, never on a story, and saved_count ' +
+  "only to the media's owner or an accepted collaborator; media_audio_type is returned only " +
+  'for video.';
+
+/** Meta's rule for the @ in a caption, on every media tool (CC-DATA-151). */
+const CAPTION_MENTION_SENTENCE =
+  "Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+  'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so match ' +
+  'a mentioned handle without the @.';
+
 test('real McpServer: the published contract of instagram_list_media is pinned exactly', async () => {
   // The whole declarative half of a tool spec — name, title, description,
   // annotations, argument bounds, output shape — is invisible to a handler test:
@@ -912,13 +924,18 @@ test('real McpServer: the published contract of instagram_list_media is pinned e
           'read those with instagram_list_stories. ' +
           'Returns a single page by default; set fetchAll to aggregate pages up to the ' +
           "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
+          "Meta's reference says this edge returns at most the 10,000 most recently created media, so " +
+          "an account's older posts beyond those cannot be listed here. " +
           'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
           'absent when Instagram does not disclose them. ' +
           "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
           'An item Instagram returns without ' +
           'an id is left out, and omittedWithoutId plus note say how many were. ' +
           "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
-          FB_LOGIN_FIELDS_SENTENCE,
+          CAPTION_MENTION_SENTENCE +
+          ' ' +
+          FB_LOGIN_FIELDS_SENTENCE +
+          FB_LOGIN_SCOPE_SENTENCE,
         // Exactly two hints, and no more: an *added* hint is as dangerous as a
         // dropped one. `destructiveHint: false` or `idempotentHint: true` on a
         // reader is noise a host may act on, and a spurious `readOnlyHint: false`
@@ -1021,13 +1038,18 @@ test('real McpServer: the published contract of instagram_get_media is pinned ex
           'Fetch a single media object by id, including its carousel children (album items) under `children`. ' +
           'The caption is returned as fenced, untrusted text. Fields Instagram does not disclose are omitted ' +
           'rather than nulled; a deleted object or an expired story (stories last 24h) returns an error. ' +
+          "Meta's reference says a live video can be read only while it is being broadcast, and only " +
+          "media owned by a professional account can be read, never a personal account's. " +
           'A carousel child Instagram returns without an id is left out, and omittedWithoutId plus note ' +
           "say how many were. If an album's items cannot be read, the detail is still returned with " +
           'children omitted and a note naming the error. ' +
           "Carousel children carry no permalink, since Meta's reference says permalink cannot be used on album children; link to a child through the album's permalink. " +
           "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
           "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
-          FB_LOGIN_FIELDS_SENTENCE,
+          CAPTION_MENTION_SENTENCE +
+          ' ' +
+          FB_LOGIN_FIELDS_SENTENCE +
+          FB_LOGIN_SCOPE_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {
           type: 'object',
@@ -1481,6 +1503,53 @@ test('media tools say Meta omits media_url on video with licensed audio, own med
   }
 });
 
+test('media tools say Meta leaves the @ out of caption mentions unless the token can administer the Page (CC-DATA-151)', () => {
+  // Meta's IG Media reference: a caption excludes the @ symbol unless the app
+  // user can perform admin-equivalent tasks on the Page connected to the account
+  // that wrote it. Without it a model searching a caption for "@handle" reports
+  // the mention as missing.
+  for (const name of ['instagram_list_media', 'instagram_list_stories', 'instagram_get_media']) {
+    assertMentions(tool(name).description, CAPTION_MENTION_SENTENCE);
+  }
+});
+
+test('get_media says a live video is readable only while broadcasting and personal accounts never (CC-DATA-152)', () => {
+  // Meta's IG Media reference: live video media can only be read while it is
+  // being broadcast, and the API returns only media owned by professional
+  // accounts. Without it a model reads the refusal on an ended broadcast, or on
+  // a personal account's post, as a deleted object or a transient fault.
+  assertMentions(
+    tool('instagram_get_media').description,
+    "Meta's reference says a live video can be read only while it is being broadcast, and only " +
+      "media owned by a professional account can be read, never a personal account's.",
+  );
+});
+
+test('list_media says Meta serves at most the 10,000 most recent media (CC-DATA-153)', () => {
+  // Meta's IG User Media reference: "Returns a maximum of 10K of the most
+  // recently created media." Without it a model walking the edge for an
+  // account's first post reports the 10,000th as the oldest.
+  assertMentions(
+    tool('instagram_list_media').description,
+    "Meta's reference says this edge returns at most the 10,000 most recently created media, so " +
+      "an account's older posts beyond those cannot be listed here.",
+  );
+});
+
+test('media tools say which media carry the Path B counts and media_audio_type (CC-DATA-154)', () => {
+  // Meta's IG Media reference: reposts_count, saved_count and shares_count are
+  // available for FEED and REELS media, saved_count only to the owner or an
+  // accepted collaborator, and media_audio_type only for video. Without it a
+  // model reads a story's missing shares_count as zero shares or a fault.
+  for (const name of ['instagram_list_media', 'instagram_list_stories', 'instagram_get_media']) {
+    const d = tool(name).description;
+    assert.ok(
+      d.endsWith(FB_LOGIN_FIELDS_SENTENCE + FB_LOGIN_SCOPE_SENTENCE),
+      `${name} ends with the Path B fields and their scope`,
+    );
+  }
+});
+
 test('list_stories says which live stories the stories edge never lists (CC-DATA-142)', () => {
   const d = tool('instagram_list_stories').description;
   // Meta's IG User Stories reference excludes these. Without it a model reads an
@@ -1810,7 +1879,10 @@ test('real McpServer: the published contract of instagram_list_stories is pinned
           'them. An item Instagram returns without an id is left out, and omittedWithoutId plus note ' +
           'say how many were. ' +
           "Meta omits media_url on any video with copyrighted or licensed audio, including audio from Instagram's library and the account's own media. " +
-          FB_LOGIN_FIELDS_SENTENCE,
+          CAPTION_MENTION_SENTENCE +
+          ' ' +
+          FB_LOGIN_FIELDS_SENTENCE +
+          FB_LOGIN_SCOPE_SENTENCE,
         annotations: { readOnlyHint: true, openWorldHint: true },
         inputSchema: {
           type: 'object',

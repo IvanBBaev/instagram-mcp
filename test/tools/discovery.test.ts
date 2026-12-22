@@ -1049,6 +1049,33 @@ test('get_hashtag_media describes the cap, the withheld cursor, and the fencing'
   );
 });
 
+test("hashtag media and discover_business say Meta leaves the @ out of another account's caption mentions (CC-DATA-151)", () => {
+  // Meta's IG Media reference: a caption excludes the @ symbol unless the app
+  // user can perform admin-equivalent tasks on the Page connected to the account
+  // that wrote it. Hashtag and business-discovery media are another account's,
+  // so a model searching their captions for "@handle" finds nothing.
+  for (const name of ['instagram_get_hashtag_media', 'instagram_discover_business']) {
+    assertMentions(
+      tool(name).description,
+      "Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+        'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
+        "another account's caption match a mentioned handle without the @.",
+    );
+  }
+});
+
+test('search_hashtag says Meta answers a sensitive or offensive hashtag with a generic error (CC-DATA-155)', () => {
+  // Meta's IG Hashtag Search reference: "The API will return a generic error for
+  // any queries that include hashtags that we have deemed sensitive or
+  // offensive." Without it a model retries such a search as a transient fault.
+  assertMentions(
+    tool('instagram_search_hashtag').description,
+    "Meta's reference says a query that includes a hashtag Meta deems sensitive or offensive " +
+      'is answered with a generic error, so a generic error on a search may be that refusal, ' +
+      'which no retry of the same hashtag changes.',
+  );
+});
+
 test('discover_business describes the fencing and the bounded nested media edge', () => {
   const spec = tool('instagram_discover_business');
   assert.equal(spec.title, 'Discover Instagram business');
@@ -1635,7 +1662,10 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'not an enforced limit (nothing is blocked on it), it resets on process restart, it is ' +
       'NOT persisted or shared, and it counts searches only, not instagram_get_hashtag_media ' +
       "reads, which Meta also counts. Meta's reference says emoji are not supported in a hashtag " +
-      'query, so a hashtag containing one is refused before any call. A match Instagram returns ' +
+      "query, so a hashtag containing one is refused before any call. Meta's reference says a " +
+      'query that includes a hashtag Meta deems sensitive or offensive is answered with a generic ' +
+      'error, so a generic error on a search may be that refusal, which no retry of the same ' +
+      'hashtag changes. A match Instagram returns ' +
       'without an id is left out, and omittedWithoutId plus note say how many were.' +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
@@ -1714,6 +1744,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'paging.after is the cursor you sent (none on a first page) so that page can be retried. ' +
       'An item returned without an id is left out, and omittedWithoutId plus note say how many ' +
       'were.' +
+      " Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+      'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
+      "another account's caption match a mentioned handle without the @." +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
       'dark by default (not in the default `core` selection).',
@@ -1847,6 +1880,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'plus note say how many were.' +
       ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
       'owner turned off downloads.' +
+      " Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
+      'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
+      "another account's caption match a mentioned handle without the @." +
       ' Requires Meta\'s "Instagram Public Content Access" feature, which may be ' +
       'App-Review-gated. Path B (fb-login) only. Part of the `discovery` package, which ships ' +
       'dark by default (not in the default `core` selection).',

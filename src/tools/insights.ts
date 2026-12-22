@@ -307,7 +307,7 @@ const accountInsightsInput = {
   metrics: boundedArray(z.enum(ACCOUNT_METRICS), 1)
     .optional()
     .describe(
-      `Account metrics to fetch (post-2025 set). Defaults to: ${DEFAULT_ACCOUNT_METRICS.join(', ')}; with metric_type "time_series" it defaults to ${TIME_SERIES_ACCOUNT_METRICS.join(', ')}; with a breakdown it defaults to the metrics that breakdown supports. "reposts" is opt-in (never part of a default). Legacy names (impressions, profile_views, video_views) no longer exist and are rejected.`,
+      `Account metrics to fetch (post-2025 set). Defaults to: ${DEFAULT_ACCOUNT_METRICS.join(', ')}; with metric_type "time_series" it defaults to ${TIME_SERIES_ACCOUNT_METRICS.join(', ')}; with a breakdown it defaults to the metrics that breakdown supports. "reposts" is opt-in (never part of a default). impressions and video_views no longer exist at Meta and are rejected; profile_views and website_clicks still do, but this server does not offer them.`,
     ),
   period: z.enum(ACCOUNT_PERIODS).optional().describe('Aggregation period. Defaults to "day".'),
   metric_type: z

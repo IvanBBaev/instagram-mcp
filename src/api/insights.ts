@@ -1,7 +1,8 @@
 /**
  * Insights domain (Layer 1). Read-only account + media insights, built on the
- * post-2025-01-08 metric set (views-centric; `impressions`/`video_views`/
- * `profile_views` are gone and never referenced). Pure functions over the
+ * post-2025-01-08 metric set (views-centric; `impressions`/`video_views` are
+ * gone; `profile_views`/`website_clicks` lost only their time series and are
+ * not offered, CC-INS-42). Pure functions over the
  * injected {@link IgRequestFn} seam — no `core/http`/`core/auth` imports.
  *
  * This file is the fetch code. The metric catalogue — vocabularies, defaults,

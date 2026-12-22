@@ -125,8 +125,9 @@ detail ends `…"` followed by its full length (CC-DATA-95).
 
 ## Package `insights`
 
-Built on the **post-2025-01-08 metric set** (`views`-centric; `video_views`,
-`profile_views` etc. are gone — never referenced).
+Built on the **post-2025-01-08 metric set** (`views`-centric; `impressions` and
+`video_views` are gone). `profile_views` and `website_clicks` lost only their time
+series and still exist as `total_value`; this server does not offer them (CC-INS-42).
 
 | Tool | Ann. | Purpose / Graph call |
 |---|---|---|

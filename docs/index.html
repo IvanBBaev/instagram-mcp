@@ -914,7 +914,7 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
         <details class="tool">
           <summary><code>instagram_get_account_insights</code> <span class="pill ro">read</span><span class="tool-sum">Account-level insights using the post-2025 metric set. Ranges are bounded by Meta's 90-day retention.</span></summary>
           <div class="tool-params"><table><thead><tr><th>Parameter</th><th>Type</th><th></th><th>Notes</th></tr></thead><tbody>
-            <tr><td><code>metrics</code></td><td>enum[]</td><td><span class="opt">optional</span></td><td>Post-2025 metrics; defaults to all. Legacy names (impressions, profile_views, video_views) are rejected.</td></tr>
+            <tr><td><code>metrics</code></td><td>enum[]</td><td><span class="opt">optional</span></td><td>Post-2025 metrics; defaults to all. impressions and video_views no longer exist; profile_views and website_clicks still do but are not offered here. All four are rejected.</td></tr>
             <tr><td><code>period</code></td><td>enum</td><td><span class="opt">optional</span></td><td>Aggregation period; defaults to <code>day</code>.</td></tr>
             <tr><td><code>metric_type</code></td><td>enum</td><td><span class="opt">optional</span></td><td><code>total_value</code> (default) or <code>time_series</code>, which Meta serves for <code>reach</code> only — another metric with it is refused.</td></tr>
             <tr><td><code>since</code> / <code>until</code></td><td>number</td><td><span class="opt">optional</span></td><td>Unix seconds. Fully-expired ranges are rejected; partial ranges are clamped and flagged; a <code>since</code> after <code>until</code> is refused.</td></tr>

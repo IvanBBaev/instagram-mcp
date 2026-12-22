@@ -105,7 +105,7 @@ test('ACCOUNT_METRICS is exactly the post-2025 account set (CC-INS-7)', () => {
   // This array is not decoration: `get_account_insights` builds its zod enum
   // from it and prints it verbatim in the tool description, so it is both the
   // gate that rejects retired names and the menu the model reads. Re-admitting
-  // a metric Meta deleted (`profile_views`) makes Graph reject the whole
+  // a metric Meta deleted (`impressions`) makes Graph reject the whole
   // request — the operator loses all eleven metrics, not just the bad one —
   // and a dropped name silently vanishes from every default report.
   assert.deepEqual(
@@ -1537,8 +1537,8 @@ test('z.enum copies the array under zod 4, so the freezes guard the descriptions
 
   // The real vocabularies still refuse the push, so the descriptions in
   // `src/tools/insights.ts` — a live `join` of these arrays — cannot drift after load.
-  // The legacy names are why it matters: `impressions`, `profile_views` and
-  // `video_views` were retired from the API in 2025 and are rejected on purpose.
+  // The legacy names are why it matters: `impressions` and `video_views` were
+  // retired from the API in 2025 and are rejected on purpose.
   const metrics: readonly string[] = ACCOUNT_METRICS;
   assert.throws(() => (metrics as string[]).push('impressions'), TypeError);
   assert.equal(metrics.includes('impressions'), false, 'a retired metric got back in');

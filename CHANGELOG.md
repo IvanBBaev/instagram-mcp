@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_account_insights` no longer says `profile_views` has ceased
+  to exist: Meta still serves it and `website_clicks` as totals, and this
+  server does not offer them (CC-INS-42).
 - `instagram_post_reel` and `instagram_post_story` now state the video
   durations and sizes Meta takes on `videoUrl`: a reel of 3 seconds to 15
   minutes and at most 300 MB, a story video of 3 to 60 seconds and at most

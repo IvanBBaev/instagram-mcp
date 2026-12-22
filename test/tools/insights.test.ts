@@ -1101,7 +1101,8 @@ test('account insights describes the post-2025 set, the default shape and the re
   assertMentions(metrics, 'with metric_type "time_series" it defaults to reach;');
   assertMentions(
     metrics,
-    'Legacy names (impressions, profile_views, video_views) no longer exist and are rejected.',
+    'impressions and video_views no longer exist at Meta and are rejected; profile_views and ' +
+      'website_clicks still do, but this server does not offer them.',
   );
   assertMentions(describeOf(spec.input, 'period'), 'Aggregation period. Defaults to "day".');
   // The two metric_type values return different SHAPES, not different numbers.
@@ -1473,8 +1474,8 @@ test('media insights says story replies are 0 for stories from Europe or Japan (
  *   - `insights` is in the default `core` selection, so this text is in front of
  *     every operator's model, not behind an opt-in like `discovery`.
  *   - These descriptions are the only statement anywhere in the server that the
- *     metric vocabulary is the POST-2025 one. Meta deleted `impressions`,
- *     `profile_views` and `video_views`; a model that reads "pre-2025 set" reaches
+ *     metric vocabulary is the POST-2025 one. Meta deleted `impressions`
+ *     and `video_views`; a model that reads "pre-2025 set" reaches
  *     for names that no longer exist, and the enum refuses them one call at a time
  *     without ever saying why the whole family is gone.
  *   - `media_product_type` is an OPTIONAL hint whose entire value is refusing an
@@ -1549,8 +1550,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             'accounts_engaged, total_interactions, likes, comments, shares, saves, replies, ' +
             'follows_and_unfollows, profile_links_taps; with metric_type "time_series" it ' +
             'defaults to reach; with a breakdown it defaults to the metrics that breakdown ' +
-            'supports. "reposts" is opt-in (never part of a default). Legacy names ' +
-            '(impressions, profile_views, video_views) no longer exist and are rejected.',
+            'supports. "reposts" is opt-in (never part of a default). impressions ' +
+            'and video_views no longer exist at Meta and are rejected; profile_views and ' +
+            'website_clicks still do, but this server does not offer them.',
         },
         period: {
           type: 'string',
@@ -2468,4 +2470,16 @@ test('a typed Graph error reaches a real SDK client as a typed error, not a sche
       await live.close();
     }
   }
+});
+
+test('account insights say profile_views and website_clicks exist at Meta but are not offered (CC-INS-42)', () => {
+  // Meta's IG User Insights reference lists both as live `total_value` metrics;
+  // only their time series went in January 2025. Told they no longer exist, a
+  // model tells the user Instagram has no profile-visit count at all.
+  const metrics = describeOf(toolByName('instagram_get_account_insights').input, 'metrics');
+  assertMentions(
+    metrics,
+    'profile_views and website_clicks still do, but this server does not offer them.',
+  );
+  assert.doesNotMatch(metrics, /profile_views[^;]*no longer exist/);
 });

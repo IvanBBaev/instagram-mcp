@@ -274,7 +274,8 @@ const postImageTool = defineTool({
   title: 'Post an Instagram image or carousel',
   description:
     'Publish a single feed image, or a 2–20 image carousel, in one call: create the container(s), wait ' +
-    'for processing, then publish. Preview (the default) performs nothing. If processing exceeds the ' +
+    'for processing, then publish. Instagram crops every carousel image to match the first one, 1:1 by default. ' +
+    'Preview (the default) performs nothing. If processing exceeds the ' +
     'poll budget the result is status=in_progress with a resume_container_id — re-run with apply:true ' +
     'and resumeContainerId to finish (never create a new post, which would duplicate it). Image format, ' +
     'byte size, and dimensions are validated by Instagram on fetch, not here.',

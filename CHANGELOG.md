@@ -236,6 +236,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_post_image` now says Instagram crops every carousel image to
+  match the first one, 1:1 by default (CC-PUB-73).
 - `instagram_get_account_insights` no longer says `profile_views` has ceased
   to exist: Meta still serves it and `website_clicks` as totals, and this
   server does not offer them (CC-INS-42).

@@ -4508,7 +4508,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_post_image',
     title: 'Post an Instagram image or carousel',
     description:
-      'Publish a single feed image, or a 2–20 image carousel, in one call: create the container(s), wait for processing, then publish. Preview (the default) performs nothing. If processing exceeds the poll budget the result is status=in_progress with a resume_container_id — re-run with apply:true and resumeContainerId to finish (never create a new post, which would duplicate it). Image format, byte size, and dimensions are validated by Instagram on fetch, not here.',
+      'Publish a single feed image, or a 2–20 image carousel, in one call: create the container(s), wait for processing, then publish. Instagram crops every carousel image to match the first one, 1:1 by default. Preview (the default) performs nothing. If processing exceeds the poll budget the result is status=in_progress with a resume_container_id — re-run with apply:true and resumeContainerId to finish (never create a new post, which would duplicate it). Image format, byte size, and dimensions are validated by Instagram on fetch, not here.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -5754,5 +5754,14 @@ test('post_reel and post_story state the video durations and sizes Meta takes (C
   assertMentions(
     describeOf(inputOf('instagram_post_story').shape, 'videoUrl'),
     'Meta takes a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
+  );
+});
+
+test('post_image says Instagram crops carousel images to the first one (CC-PUB-73)', () => {
+  // Meta's Content Publishing guide: "Carousel images are all cropped based on
+  // the first image in the carousel, with the default being a 1:1 aspect ratio."
+  assertMentions(
+    tool('instagram_post_image').description,
+    'Instagram crops every carousel image to match the first one, 1:1 by default.',
   );
 });

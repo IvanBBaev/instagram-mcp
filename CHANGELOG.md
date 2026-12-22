@@ -270,6 +270,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asked on an `ig-login` profile (CC-INS-38).
 - `instagram_get_media_insights` now says `facebook_views` errors for media
   not shared to Facebook, as `crossposted_views` does (CC-INS-37).
+- `login --path ig` now refuses the Instagram Login scope names Meta
+  retired on 2025-01-27 (`business_basic` and its three siblings) and names
+  the replacement for each (CC-CFG-92).
+- `login --path ig` now refuses a `--scopes` set without
+  `instagram_business_basic` before the consent screen: Meta issues and
+  refreshes the long-lived token only for a login that granted it
+  (CC-CFG-91).
 - `instagram_get_account` now says its `id` is the id Instagram returned,
   which on Path A Meta documents as the app-scoped user ID, not necessarily
   the professional-account `user_id` that `login` stores as `IG_ACCOUNT_ID`

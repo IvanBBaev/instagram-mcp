@@ -181,7 +181,7 @@ Useful flags (`login --help` for the full list):
 | `--redirect-uri <uri>` | OAuth redirect (default `http://127.0.0.1:8723/callback`) — must match an entry whitelisted in the app **literally**: Meta treats `127.0.0.1` and `localhost` as different entries. It must be an `http://` URI on `127.0.0.1` or `[::1]` (`localhost` counts as `127.0.0.1`): `login` captures the redirect with a plain HTTP listener, so an `https://` or custom-scheme URI is refused with exit code 2 before the authorize URL is printed. |
 | `--account-id <id>` | Pre-set the IG professional-account id to store (otherwise Path A stores the `user_id` its code exchange returns, and Path B stores none). |
 | `--profile <name>` | Which account profile to write (default `default`); letters, digits, `_`, `.` and `-` only — any other name is refused with exit code 2. |
-| `--scopes <csv>` | Override the per-path scope defaults. |
+| `--scopes <csv>` | Override the per-path scope defaults. On `--path ig` the set must include `instagram_business_basic` (Meta issues and refreshes the long-lived token only with it), and the names Meta retired on 2025-01-27 (`business_basic`, `business_content_publish`, `business_manage_messages`, `business_manage_comments`) are refused with their replacements; both refusals exit 2 before anything is opened. |
 | `--hide-fb-login` | Path `ig` only: send `enable_fb_login=false`, so the Instagram login page does not offer "Log in with Facebook". Refused with exit code 2 on `--path fb`. |
 
 The long flags also take the inline form (`--path=ig`), and the path may be given

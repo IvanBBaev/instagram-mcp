@@ -4847,6 +4847,64 @@ test('--hide-fb-login is refused on Path B before anything is opened or sent', a
   }
 });
 
+test('login --path ig refuses a --scopes set without instagram_business_basic (CC-CFG-91)', async () => {
+  // Meta requires instagram_business_basic for the long-lived exchange and for
+  // the refresh, so a login without it ends after the consent screen with a
+  // token that cannot be made long-lived. Refused before anything is opened.
+  const creds = ['--app-id=55500', `--app-secret=${APP_SECRET}`];
+  for (const scopes of ['instagram_business_content_publish', 'x,y']) {
+    const { deps, out, steps } = mustStopAtParsing();
+    const code = await runLogin(['--path', 'ig', ...creds, '--scopes', scopes], deps);
+    assert.equal(code, 2, scopes);
+    assert.equal(
+      out(),
+      'login: --scopes on --path ig must include instagram_business_basic: Meta issues the ' +
+        'long-lived token, and refreshes it, only for a login that granted it.\n',
+    );
+    assert.deepEqual(steps, []);
+  }
+  // Facebook Login has no such rule here: its scopes pass through unchanged.
+  const { deps, out } = mustStopAtParsing();
+  await runLogin(['--path', 'fb', ...creds, '--scopes', 'x'], deps);
+  assert.ok(!out().includes('instagram_business_basic'), out());
+});
+
+test('login --path ig names the replacement for a retired Instagram Login scope (CC-CFG-92)', async () => {
+  // Meta: "the old scope values will be deprecated on January 27, 2025", and
+  // "Failure to do so will result in your app being unable to call the
+  // Instagram endpoints."
+  const { deps, out, steps } = mustStopAtParsing();
+  const code = await runLogin(
+    [
+      '--path',
+      'ig',
+      '--app-id=55500',
+      `--app-secret=${APP_SECRET}`,
+      '--scopes',
+      'business_basic,instagram_business_manage_insights,business_content_publish,' +
+        'business_manage_messages,business_manage_comments',
+    ],
+    deps,
+  );
+  assert.equal(code, 2);
+  assert.equal(
+    out(),
+    'login: --scopes names Instagram Login scopes Meta retired on 2025-01-27; use the new names ' +
+      '(business_basic -> instagram_business_basic, business_content_publish -> ' +
+      'instagram_business_content_publish, business_manage_messages -> ' +
+      'instagram_business_manage_messages, business_manage_comments -> ' +
+      'instagram_business_manage_comments).\n',
+  );
+  assert.deepEqual(steps, []);
+  // An inherited property name is not a retired scope.
+  const other = mustStopAtParsing();
+  await runLogin(
+    ['--path', 'ig', '--app-id=55500', `--app-secret=${APP_SECRET}`, '--scopes', 'constructor'],
+    other.deps,
+  );
+  assert.ok(other.out().includes('must include instagram_business_basic'), other.out());
+});
+
 test('--hide-fb-login takes no value: an inline one is refused as an unknown argument', async () => {
   const { deps, out, steps } = mustStopAtParsing();
   const code = await runLogin(['--path', 'ig', '--hide-fb-login=false'], deps);

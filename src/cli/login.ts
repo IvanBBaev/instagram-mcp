@@ -113,6 +113,50 @@ it is the only env file the server reads while that variable is set.
 const PROFILE_NAME = /^[a-z0-9_.-]+$/;
 
 /**
+ * The Instagram Login scope names Meta retired, each with its replacement. Meta:
+ * "the old scope values will be deprecated on January 27, 2025", and "Failure
+ * to do so will result in your app being unable to call the Instagram
+ * endpoints." (Business Login for Instagram, read 2026-12-22.)
+ */
+const RETIRED_IG_SCOPES: Readonly<Record<string, string>> = Object.freeze({
+  business_basic: 'instagram_business_basic',
+  business_content_publish: 'instagram_business_content_publish',
+  business_manage_messages: 'instagram_business_manage_messages',
+  business_manage_comments: 'instagram_business_manage_comments',
+});
+
+/**
+ * Why a `--scopes` override on `--path ig` cannot produce a usable token, or
+ * `undefined` when it can (or when no override was given). Refused before the
+ * consent screen, so the operator is not sent through Meta's dialog for a token
+ * the exchange or its later refresh will reject.
+ *
+ * - A retired scope name (CC-CFG-92) names its replacement.
+ * - A set without `instagram_business_basic` (CC-CFG-91): Meta requires it for
+ *   the long-lived exchange ("Permissions: instagram_business_basic") and for
+ *   the refresh ("The app user has granted your app the
+ *   `instagram_business_basic` permission").
+ */
+function igScopeProblem(scopes: readonly string[] | undefined): string | undefined {
+  if (scopes === undefined) return undefined;
+  const retired = Object.entries(RETIRED_IG_SCOPES).filter(([old]) => scopes.includes(old));
+  if (retired.length > 0) {
+    const pairs = retired.map(([old, current]) => `${old} -> ${current}`).join(', ');
+    return (
+      '--scopes names Instagram Login scopes Meta retired on 2025-01-27; use the new names ' +
+      `(${pairs}).`
+    );
+  }
+  if (!scopes.includes('instagram_business_basic')) {
+    return (
+      '--scopes on --path ig must include instagram_business_basic: Meta issues the ' +
+      'long-lived token, and refreshes it, only for a login that granted it.'
+    );
+  }
+  return undefined;
+}
+
+/**
  * Human-readable, token-free expiry line for the success message.
  *
  * `expiresAtSec` is `computeExpiresAtSec`'s answer, already bounded to a
@@ -197,6 +241,11 @@ export async function runLogin(argv: string[], deps: LoginDeps = {}): Promise<nu
   // this path cannot show.
   if (opts.hideFbLogin === true && path !== 'ig-login') {
     stderr('login: --hide-fb-login applies only to --path ig (Instagram Login).\n');
+    return 2;
+  }
+  const scopeProblem = path === 'ig-login' ? igScopeProblem(opts.scopes) : undefined;
+  if (scopeProblem !== undefined) {
+    stderr(`login: ${scopeProblem}\n`);
     return 2;
   }
   const appId = opts.appId;

@@ -109,7 +109,9 @@ export const ACCOUNT_BREAKDOWN_METRICS: Readonly<
     'shares',
     'saves',
   ] as const),
-  follow_type: Object.freeze(['reach', 'follows_and_unfollows'] as const),
+  // CC-INS-39: Meta's table lists `follow_type` for `total_interactions` too
+  // *[verified 2026-12-22 — Instagram Account Insights reference]*.
+  follow_type: Object.freeze(['reach', 'total_interactions', 'follows_and_unfollows'] as const),
   contact_button_type: Object.freeze(['profile_links_taps'] as const),
 });
 

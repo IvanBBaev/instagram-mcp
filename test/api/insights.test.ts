@@ -151,7 +151,7 @@ test('the account breakdown vocabularies pin the documented dimension/metric pai
         'shares',
         'saves',
       ],
-      follow_type: ['reach', 'follows_and_unfollows'],
+      follow_type: ['reach', 'total_interactions', 'follows_and_unfollows'],
       contact_button_type: ['profile_links_taps'],
     },
   );
@@ -1635,6 +1635,26 @@ test('an account breakdown keeps the metrics the caller named when each supports
   assert.equal(calls[0]?.params?.breakdown, 'follow_type');
 });
 
+test('follow_type breaks down total_interactions, as Meta lists it (CC-INS-39)', async () => {
+  // Meta's account metrics table lists `media_product_type`, `follow_type` as
+  // the breakdowns of `total_interactions`, and says the metric "returns
+  // FOLLOWER and NON_FOLLOWER for follow_type". The pair used to be refused
+  // before the call, so a documented request never reached Graph.
+  const { req, calls } = recordingReq(accountWire);
+  await getAccountInsights(req, {
+    accountId: '123',
+    metrics: ['total_interactions'],
+    breakdown: 'follow_type',
+  });
+  assert.equal(calls[0]?.params?.metric, 'total_interactions');
+  assert.equal(calls[0]?.params?.breakdown, 'follow_type');
+  assert.deepEqual(ACCOUNT_BREAKDOWN_METRICS.follow_type, [
+    'reach',
+    'total_interactions',
+    'follows_and_unfollows',
+  ]);
+});
+
 test('an account breakdown with a metric it does not support is refused before the call (CC-INS-31)', async () => {
   const { req, calls } = recordingReq(accountWire);
   await assert.rejects(
@@ -1648,7 +1668,7 @@ test('an account breakdown with a metric it does not support is refused before t
       isInstagramError(e) &&
       e.kind === 'validation' &&
       e.message ===
-        'Metric(s) accounts_engaged, reposts cannot be broken down by follow_type. Breakdown follow_type is available only for: reach, follows_and_unfollows. Request the other metrics in a separate call without breakdown.',
+        'Metric(s) accounts_engaged, reposts cannot be broken down by follow_type. Breakdown follow_type is available only for: reach, total_interactions, follows_and_unfollows. Request the other metrics in a separate call without breakdown.',
   );
   assert.equal(calls.length, 0);
 });

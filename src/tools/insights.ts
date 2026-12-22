@@ -320,7 +320,7 @@ const accountInsightsInput = {
     .enum(ACCOUNT_BREAKDOWNS)
     .optional()
     .describe(
-      `Optional single dimension to break the totals down by; works with metric_type "total_value" only (refused with "time_series"). Each breakdown supports only some metrics, and any other named metric is refused before the call: ${ACCOUNT_BREAKDOWNS.map((b) => `${b} (${ACCOUNT_BREAKDOWN_METRICS[b].join(', ')})`).join('; ')}.`,
+      `Optional single dimension to break the totals down by; works with metric_type "total_value" only (refused with "time_series"). Each breakdown supports only some metrics, and any other named metric is refused before the call: ${ACCOUNT_BREAKDOWNS.map((b) => `${b} (${ACCOUNT_BREAKDOWN_METRICS[b].join(', ')})`).join('; ')}. The total_interactions breakdown values can sum to less than its total: Meta counts interactions from accounts whose follow status is unknown in the total only.`,
     ),
   since: z
     .number()

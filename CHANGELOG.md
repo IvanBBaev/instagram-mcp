@@ -253,6 +253,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_create_media_container` now refuses `caption` and `locationId`
   on a carousel child (`isCarouselItem: true`), which Meta does not support
   there; they belong on the album container (CC-PUB-68).
+- `instagram_get_account_insights` now accepts `total_interactions` with
+  `breakdown: "follow_type"`, which Meta's metrics table lists and the server
+  used to refuse before the call; with no `metrics`, that breakdown now asks
+  for it too. The description adds that its breakdown values can sum to less
+  than the total (CC-INS-39).
 - `instagram_get_media_insights` now says Meta marks `link_clicks` and
   `reposts` as not available with Instagram Login; they are still sent as
   asked on an `ig-login` profile (CC-INS-38).

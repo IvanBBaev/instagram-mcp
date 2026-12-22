@@ -1094,7 +1094,7 @@ test('account insights describes the post-2025 set, the default shape and the re
     breakdown,
     'works with metric_type "total_value" only (refused with "time_series")',
   );
-  assertMentions(breakdown, 'follow_type (reach, follows_and_unfollows)');
+  assertMentions(breakdown, 'follow_type (reach, total_interactions, follows_and_unfollows)');
   // The default follows the metric_type (CC-INS-25): a model that reads "all
   // eleven" and asks for a time series has been told to make a call Graph
   // rejects as a whole.
@@ -1422,6 +1422,16 @@ test('media insights says link_clicks and reposts are not available with Instagr
   );
 });
 
+test('account insights says total_interactions breaks down by follow_type and can sum short (CC-INS-39)', () => {
+  const breakdown = describeOf(toolByName('instagram_get_account_insights').input, 'breakdown');
+  assertMentions(breakdown, 'follow_type (reach, total_interactions, follows_and_unfollows)');
+  assertMentions(
+    breakdown,
+    'The total_interactions breakdown values can sum to less than its total: Meta counts ' +
+      'interactions from accounts whose follow status is unknown in the total only.',
+  );
+});
+
 /**
  * The exact contract the four insights tools publish, transcribed by hand from
  * src/tools/insights.ts rather than captured from the running server: an
@@ -1538,8 +1548,10 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             '"total_value" only (refused with "time_series"). Each breakdown supports only ' +
             'some metrics, and any other named metric is refused before the call: ' +
             'media_product_type (views, reach, total_interactions, likes, comments, shares, ' +
-            'saves); follow_type (reach, follows_and_unfollows); contact_button_type ' +
-            '(profile_links_taps).',
+            'saves); follow_type (reach, total_interactions, follows_and_unfollows); ' +
+            'contact_button_type (profile_links_taps). The total_interactions breakdown values ' +
+            'can sum to less than its total: Meta counts interactions from accounts whose ' +
+            'follow status is unknown in the total only.',
         },
         since: {
           type: 'integer',

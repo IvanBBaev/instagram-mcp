@@ -300,8 +300,9 @@ const postReelInput = {
   videoUrl: httpsUrl()
     .optional()
     .describe(
-      'Public HTTPS video URL for the reel (required unless resuming). Duration, codec, and size are ' +
-        'unverifiable before Instagram fetches it.',
+      'Public HTTPS video URL for the reel (required unless resuming). Meta takes a reel of 3 seconds ' +
+        'to 15 minutes and at most 300 MB. Duration, codec, and size are unverifiable before ' +
+        'Instagram fetches it.',
     ),
   caption: captionField,
   coverUrl: httpsUrl().optional().describe('Public HTTPS cover image URL for the reel.'),
@@ -436,7 +437,10 @@ const postStoryInput = {
     ),
   videoUrl: httpsUrl()
     .optional()
-    .describe('Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl.'),
+    .describe(
+      'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes ' +
+        'a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
+    ),
   isAiGenerated: aiGeneratedField,
   resumeContainerId: resumeField,
   apply: applyField,

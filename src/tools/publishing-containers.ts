@@ -101,14 +101,24 @@ const createContainerInput = {
     ),
   children: boundedArray(graphObjectId(), CAROUSEL_MIN, CAROUSEL_MAX)
     .optional()
-    .describe('CAROUSEL album only: 2–20 previously-created child container ids to combine.'),
-  coverUrl: httpsUrl().optional().describe('Reels cover image URL.'),
-  thumbOffset: thumbOffsetField('Reels/video cover frame offset, in milliseconds.'),
+    .describe(
+      'CAROUSEL album only, and required there: 2–20 previously-created child container ids to combine.',
+    ),
+  coverUrl: httpsUrl()
+    .optional()
+    .describe('REELS only: cover image URL. When set, Instagram ignores thumbOffset.'),
+  thumbOffset: thumbOffsetField(
+    'Reels/video cover frame offset, in milliseconds (ignored on a reel that has a coverUrl).',
+  ),
   shareToFeed: z.boolean().optional().describe('Reels: also cross-post the reel to the main feed.'),
   isCarouselItem: z
     .boolean()
     .optional()
-    .describe('Mark this container as a carousel child (when assembling an album manually).'),
+    .describe(
+      'Mark this container as a carousel child (when assembling an album manually). A child takes ' +
+        'no mediaType (a reel or story cannot sit in a carousel), and no caption or locationId — ' +
+        'set those on the CAROUSEL album.',
+    ),
   isAiGenerated: aiGeneratedField,
   trialGraduation: trialGraduationField,
   apply: applyField,
@@ -122,7 +132,9 @@ const createMediaContainerTool = defineTool({
     'This does NOT publish — poll instagram_get_container_status until FINISHED, then call ' +
     'instagram_publish_media with the returned container id. Omit media_type for a single feed image; ' +
     'set REELS/STORIES/CAROUSEL otherwise. Media format, size, and duration are validated by Instagram ' +
-    'on fetch (the server never downloads the URL), so only URL form and caption limits are checked here.',
+    'on fetch (the server never downloads the URL), so only URL form and caption limits are checked here. ' +
+    'An account can create at most 400 containers in a rolling 24 hours, published or not (each ' +
+    'carousel child is one), so never re-create a container that is still IN_PROGRESS.',
   package: 'publishing',
   annotations: {
     readOnlyHint: false,
@@ -170,6 +182,44 @@ const createMediaContainerTool = defineTool({
       throw new InstagramError(
         'isAiGenerated cannot be set on a carousel child (isCarouselItem): Instagram does not accept ' +
           'it there — set it on the CAROUSEL album container instead.',
+        { kind: 'validation' },
+      );
+    }
+    // Meta's field table: caption and location_id are "Not supported on images
+    // or videos in carousels" — the album container carries them (CC-PUB-68).
+    if (
+      args.isCarouselItem === true &&
+      (args.caption !== undefined || args.locationId !== undefined)
+    ) {
+      throw new InstagramError(
+        'caption and locationId cannot be set on a carousel child (isCarouselItem): Instagram does ' +
+          'not support them on images or videos in carousels — set them on the CAROUSEL album ' +
+          'container instead.',
+        { kind: 'validation' },
+      );
+    }
+    // cover_url is "For Reels only" (CC-PUB-69).
+    if (args.coverUrl !== undefined && args.mediaType !== 'REELS') {
+      throw new InstagramError(
+        'coverUrl applies to a REELS container only: Instagram takes cover_url for reels and ' +
+          'nothing else.',
+        { kind: 'validation' },
+      );
+    }
+    // Carousel structure (CC-PUB-70): is_carousel_item "Applies only to images
+    // and video" and "Reels cannot appear in carousels", so a child carries no
+    // media_type; children is "Required for carousels. Applies only to carousels".
+    if (args.isCarouselItem === true && args.mediaType !== undefined) {
+      throw new InstagramError(
+        `isCarouselItem cannot be combined with mediaType ${args.mediaType}: a carousel child is an ` +
+          'image or a video, and a reel, a story or an album cannot sit in a carousel.',
+        { kind: 'validation' },
+      );
+    }
+    if ((args.mediaType === 'CAROUSEL') !== (args.children !== undefined)) {
+      throw new InstagramError(
+        'children and mediaType CAROUSEL go together: a CAROUSEL album needs its 2–20 child ' +
+          'container ids, and no other container takes children.',
         { kind: 'validation' },
       );
     }
@@ -326,7 +376,8 @@ const getPublishingLimitTool = defineTool({
     'many posts have been published in the window (a carousel counts as one); quota_total is read live ' +
     'from Instagram (the documented number varies, so it is never hardcoded) and remaining is derived ' +
     'only when the total is known. When Instagram reports no usage the call fails rather than ' +
-    'reporting 0. Read-only.',
+    'reporting 0. It counts publishes only: creating containers has its own cap of 400 per rolling ' +
+    '24 hours, which this does not report. Read-only.',
   package: 'publishing',
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {},

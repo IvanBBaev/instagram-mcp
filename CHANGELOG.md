@@ -236,6 +236,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_post_reel` and `instagram_post_story` now state the video
+  durations and sizes Meta takes on `videoUrl`: a reel of 3 seconds to 15
+  minutes and at most 300 MB, a story video of 3 to 60 seconds and at most
+  100 MB (CC-PUB-72).
+- `instagram_create_media_container` and `instagram_get_publishing_limit` now
+  say an account can create at most 400 containers in a rolling 24 hours,
+  published or not, a cap the publishing quota does not report (CC-PUB-71).
+- `instagram_create_media_container` now refuses `isCarouselItem` together
+  with a `mediaType`, `children` on anything but a `CAROUSEL` album, and a
+  `CAROUSEL` album without `children`, before any write: Meta's field table
+  rules all three out (CC-PUB-70).
+- `instagram_create_media_container` now refuses `coverUrl` on anything but a
+  `REELS` container, and says Instagram ignores `thumbOffset` on a reel that
+  has a `coverUrl` (CC-PUB-69).
+- `instagram_create_media_container` now refuses `caption` and `locationId`
+  on a carousel child (`isCarouselItem: true`), which Meta does not support
+  there; they belong on the album container (CC-PUB-68).
 - `instagram_list_comments` now says that on a post boosted as an ad the
   listing also includes the comments on the ad, which the post's
   `comments_count` leaves out (CC-COM-30).

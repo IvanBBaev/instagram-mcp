@@ -4298,7 +4298,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_create_media_container',
     title: 'Create Instagram media container',
     description:
-      'Phase 1 of publishing: create a media container that Instagram ingests from a public HTTPS URL. This does NOT publish — poll instagram_get_container_status until FINISHED, then call instagram_publish_media with the returned container id. Omit media_type for a single feed image; set REELS/STORIES/CAROUSEL otherwise. Media format, size, and duration are validated by Instagram on fetch (the server never downloads the URL), so only URL form and caption limits are checked here.',
+      'Phase 1 of publishing: create a media container that Instagram ingests from a public HTTPS URL. This does NOT publish — poll instagram_get_container_status until FINISHED, then call instagram_publish_media with the returned container id. Omit media_type for a single feed image; set REELS/STORIES/CAROUSEL otherwise. Media format, size, and duration are validated by Instagram on fetch (the server never downloads the URL), so only URL form and caption limits are checked here. An account can create at most 400 containers in a rolling 24 hours, published or not (each carousel child is one), so never re-create a container that is still IN_PROGRESS.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -4369,18 +4369,19 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           minItems: 2,
           maxItems: 20,
           description:
-            'CAROUSEL album only: 2–20 previously-created child container ids to combine.',
+            'CAROUSEL album only, and required there: 2–20 previously-created child container ids to combine.',
         },
         coverUrl: {
           type: 'string',
           pattern: '^ *[Hh][Tt][Tt][Pp][Ss]:\\/\\/',
-          description: 'Reels cover image URL.',
+          description: 'REELS only: cover image URL. When set, Instagram ignores thumbOffset.',
         },
         thumbOffset: {
           type: 'integer',
           minimum: 0,
           maximum: Number.MAX_SAFE_INTEGER,
-          description: 'Reels/video cover frame offset, in milliseconds.',
+          description:
+            'Reels/video cover frame offset, in milliseconds (ignored on a reel that has a coverUrl).',
         },
         shareToFeed: {
           type: 'boolean',
@@ -4389,7 +4390,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         isCarouselItem: {
           type: 'boolean',
           description:
-            'Mark this container as a carousel child (when assembling an album manually).',
+            'Mark this container as a carousel child (when assembling an album manually). A child takes no mediaType (a reel or story cannot sit in a carousel), and no caption or locationId — set those on the CAROUSEL album.',
         },
         isAiGenerated: {
           type: 'boolean',
@@ -4481,7 +4482,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_get_publishing_limit',
     title: 'Get publishing rate limit',
     description:
-      "Report the account's content-publishing usage against its rolling-window quota. quota_usage is how many posts have been published in the window (a carousel counts as one); quota_total is read live from Instagram (the documented number varies, so it is never hardcoded) and remaining is derived only when the total is known. When Instagram reports no usage the call fails rather than reporting 0. Read-only.",
+      "Report the account's content-publishing usage against its rolling-window quota. quota_usage is how many posts have been published in the window (a carousel counts as one); quota_total is read live from Instagram (the documented number varies, so it is never hardcoded) and remaining is derived only when the total is known. When Instagram reports no usage the call fails rather than reporting 0. It counts publishes only: creating containers has its own cap of 400 per rolling 24 hours, which this does not report. Read-only.",
     annotations: {
       readOnlyHint: true,
       openWorldHint: true,
@@ -4605,7 +4606,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           type: 'string',
           pattern: '^ *[Hh][Tt][Tt][Pp][Ss]:\\/\\/',
           description:
-            'Public HTTPS video URL for the reel (required unless resuming). Duration, codec, and size are unverifiable before Instagram fetches it.',
+            'Public HTTPS video URL for the reel (required unless resuming). Meta takes a reel of 3 seconds to 15 minutes and at most 300 MB. Duration, codec, and size are unverifiable before Instagram fetches it.',
         },
         caption: {
           type: 'string',
@@ -4685,7 +4686,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           type: 'string',
           pattern: '^ *[Hh][Tt][Tt][Pp][Ss]:\\/\\/',
           description:
-            'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl.',
+            'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
         },
         isAiGenerated: {
           type: 'boolean',
@@ -5592,4 +5593,166 @@ test('delete_media refuses a malformed media id before the handler runs', () => 
     mediaId: 'M1',
     apply: false,
   });
+});
+
+// --- Meta's IG User /media reference, re-read 2026-12-22 --------------------
+
+/** Run create_media_container with `args` and return the validation refusal it raises. */
+async function containerRefusal(args: Record<string, unknown>): Promise<string> {
+  const { req, calls } = fakeReq(() => ({ id: 'C1' }));
+  let message = '';
+  await assert.rejects(
+    async () =>
+      tool('instagram_create_media_container').handler({ ...args, apply: true }, makeCtx(req)),
+    (e: unknown) => {
+      assert.ok(e instanceof InstagramError, JSON.stringify(args));
+      assert.equal(e.kind, 'validation', JSON.stringify(args));
+      message = e.message;
+      return true;
+    },
+  );
+  assert.equal(calls.length, 0, `${JSON.stringify(args)} calls nothing`);
+  return message;
+}
+
+test('create_media_container refuses a caption or locationId on a carousel child (CC-PUB-68)', async () => {
+  // Meta: caption and location_id are each "Not supported on images or videos
+  // in carousels". The album container is where an album carries them.
+  const refusal =
+    'caption and locationId cannot be set on a carousel child (isCarouselItem): Instagram does ' +
+    'not support them on images or videos in carousels — set them on the CAROUSEL album ' +
+    'container instead.';
+  for (const extra of [{ caption: 'Hi' }, { caption: '' }, { locationId: 'L1' }]) {
+    assert.equal(
+      await containerRefusal({ imageUrl: 'https://cdn/a.jpg', isCarouselItem: true, ...extra }),
+      refusal,
+    );
+  }
+
+  const { req, calls } = fakeReq(() => ({ id: 'C1' }));
+  await tool('instagram_create_media_container').handler(
+    { imageUrl: 'https://cdn/a.jpg', isCarouselItem: true, apply: true },
+    makeCtx(req),
+  );
+  await tool('instagram_create_media_container').handler(
+    { imageUrl: 'https://cdn/a.jpg', caption: 'Hi', locationId: 'L1', apply: true },
+    makeCtx(req),
+  );
+  assert.deepEqual(
+    calls.map((c) => c.body),
+    [
+      { image_url: 'https://cdn/a.jpg', is_carousel_item: true },
+      { image_url: 'https://cdn/a.jpg', caption: 'Hi', location_id: 'L1' },
+    ],
+  );
+  assertMentions(
+    describeOf(inputOf('instagram_create_media_container').shape, 'isCarouselItem'),
+    'no caption or locationId — set those on the CAROUSEL album.',
+  );
+});
+
+test('create_media_container refuses coverUrl on anything but a REELS container (CC-PUB-69)', async () => {
+  // Meta: cover_url is "For Reels only", and "If you specify both cover_url and
+  // thumb_offset, we use cover_url and ignore thumb_offset".
+  const refusal =
+    'coverUrl applies to a REELS container only: Instagram takes cover_url for reels and nothing else.';
+  for (const args of [
+    { imageUrl: 'https://cdn/a.jpg' },
+    { mediaType: 'STORIES', videoUrl: 'https://cdn/v.mp4' },
+    { mediaType: 'CAROUSEL', children: ['c1', 'c2'] },
+  ]) {
+    assert.equal(await containerRefusal({ ...args, coverUrl: 'https://cdn/c.jpg' }), refusal);
+  }
+
+  const { req, calls } = fakeReq(() => ({ id: 'C1' }));
+  await tool('instagram_create_media_container').handler(
+    {
+      mediaType: 'REELS',
+      videoUrl: 'https://cdn/v.mp4',
+      coverUrl: 'https://cdn/c.jpg',
+      apply: true,
+    },
+    makeCtx(req),
+  );
+  assert.deepEqual(calls[0]?.body, {
+    media_type: 'REELS',
+    video_url: 'https://cdn/v.mp4',
+    cover_url: 'https://cdn/c.jpg',
+  });
+  const shape = inputOf('instagram_create_media_container').shape;
+  assertMentions(describeOf(shape, 'coverUrl'), 'REELS only');
+  assertMentions(describeOf(shape, 'coverUrl'), 'When set, Instagram ignores thumbOffset.');
+  assertMentions(describeOf(shape, 'thumbOffset'), 'ignored on a reel that has a coverUrl');
+});
+
+test('create_media_container refuses a carousel child with a media type, and children without CAROUSEL (CC-PUB-70)', async () => {
+  // Meta: is_carousel_item "Applies only to images and video"; "Reels cannot
+  // appear in carousels"; children is "Required for carousels. Applies only to
+  // carousels".
+  for (const [mediaType, media] of [
+    ['REELS', { videoUrl: 'https://cdn/v.mp4' }],
+    ['STORIES', { imageUrl: 'https://cdn/a.jpg' }],
+    ['CAROUSEL', { children: ['c1', 'c2'] }],
+  ] as const) {
+    assert.equal(
+      await containerRefusal({ mediaType, ...media, isCarouselItem: true }),
+      `isCarouselItem cannot be combined with mediaType ${mediaType}: a carousel child is an ` +
+        'image or a video, and a reel, a story or an album cannot sit in a carousel.',
+    );
+  }
+  const together =
+    'children and mediaType CAROUSEL go together: a CAROUSEL album needs its 2–20 child ' +
+    'container ids, and no other container takes children.';
+  for (const args of [
+    { mediaType: 'CAROUSEL' },
+    { mediaType: 'CAROUSEL', caption: 'Album' },
+    { imageUrl: 'https://cdn/a.jpg', children: ['c1', 'c2'] },
+    { mediaType: 'REELS', videoUrl: 'https://cdn/v.mp4', children: ['c1', 'c2'] },
+  ]) {
+    assert.equal(await containerRefusal(args), together, JSON.stringify(args));
+  }
+
+  const { req, calls } = fakeReq(() => ({ id: 'C1' }));
+  await tool('instagram_create_media_container').handler(
+    { mediaType: 'CAROUSEL', children: ['c1', 'c2'], apply: true },
+    makeCtx(req),
+  );
+  assert.deepEqual(calls[0]?.body, { media_type: 'CAROUSEL', children: 'c1,c2' });
+  const shape = inputOf('instagram_create_media_container').shape;
+  assertMentions(describeOf(shape, 'children'), 'CAROUSEL album only, and required there');
+  assertMentions(
+    describeOf(shape, 'isCarouselItem'),
+    'A child takes no mediaType (a reel or story cannot sit in a carousel)',
+  );
+});
+
+test('create_media_container and get_publishing_limit state the 400-container daily cap (CC-PUB-71)', () => {
+  // Meta: "An Instagram account can only create 400 containers within a rolling
+  // 24 hour period". The publishing quota does not count containers, so a model
+  // that re-creates containers in a loop hits a cap get_publishing_limit never shows.
+  assertMentions(
+    tool('instagram_create_media_container').description,
+    'An account can create at most 400 containers in a rolling 24 hours, published or not ' +
+      '(each carousel child is one), so never re-create a container that is still IN_PROGRESS.',
+  );
+  assertMentions(
+    tool('instagram_get_publishing_limit').description,
+    'It counts publishes only: creating containers has its own cap of 400 per rolling 24 hours, ' +
+      'which this does not report.',
+  );
+});
+
+test('post_reel and post_story state the video durations and sizes Meta takes (CC-PUB-72)', () => {
+  // Meta: a reel is "Duration: 15 mins maximum, 3 seconds minimum" and "File
+  // size: 300MB maximum"; a story video is 3 to 60 seconds and "File size:
+  // 100MB maximum". Nothing checks them before Instagram fetches the URL, so the
+  // model has to be told before it picks the tool.
+  assertMentions(
+    describeOf(inputOf('instagram_post_reel').shape, 'videoUrl'),
+    'Meta takes a reel of 3 seconds to 15 minutes and at most 300 MB.',
+  );
+  assertMentions(
+    describeOf(inputOf('instagram_post_story').shape, 'videoUrl'),
+    'Meta takes a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
+  );
 });

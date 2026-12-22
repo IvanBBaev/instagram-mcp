@@ -1432,6 +1432,18 @@ test('account insights says total_interactions breaks down by follow_type and ca
   );
 });
 
+test('audience demographics says what this_month and this_week mean and the 100-engagement floor (CC-INS-40)', () => {
+  // Meta's engaged_audience_demographics row: "this_month returns the data in
+  // the last 30 days and this_week returns data in the last 7 days", and "Not
+  // returned if the IG User has less than 100 engagements during the timeframe".
+  assertMentions(
+    describeOf(toolByName('instagram_get_audience_demographics').input, 'timeframe'),
+    'For engaged_audience_demographics Meta defines this_month as the last 30 days and ' +
+      'this_week as the last 7 days, not the calendar month or week, and returns no data when ' +
+      'the account had fewer than 100 engagements in the timeframe.',
+  );
+});
+
 /**
  * The exact contract the four insights tools publish, transcribed by hand from
  * src/tools/insights.ts rather than captured from the running server: an
@@ -1748,7 +1760,10 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           description:
             'Required. The window the demographics are computed over (demographics use ' +
             'timeframe, not since/until). Requires an account with at least 100 followers.' +
-            ' engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six.',
+            ' engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six.' +
+            ' For engaged_audience_demographics Meta defines this_month as the last 30 days and' +
+            ' this_week as the last 7 days, not the calendar month or week, and returns no data' +
+            ' when the account had fewer than 100 engagements in the timeframe.',
         },
       },
       required: ['breakdown', 'timeframe'],

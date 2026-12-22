@@ -464,7 +464,7 @@ const audienceDemographicsInput = {
   timeframe: z
     .enum(DEMOGRAPHIC_TIMEFRAMES)
     .describe(
-      'Required. The window the demographics are computed over (demographics use timeframe, not since/until). Requires an account with at least 100 followers. engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six.',
+      'Required. The window the demographics are computed over (demographics use timeframe, not since/until). Requires an account with at least 100 followers. engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six. For engaged_audience_demographics Meta defines this_month as the last 30 days and this_week as the last 7 days, not the calendar month or week, and returns no data when the account had fewer than 100 engagements in the timeframe.',
     ),
 };
 

@@ -270,6 +270,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asked on an `ig-login` profile (CC-INS-38).
 - `instagram_get_media_insights` now says `facebook_views` errors for media
   not shared to Facebook, as `crossposted_views` does (CC-INS-37).
+- `refresh` now refuses, before anything is sent, a token whose recorded
+  expiry has passed (Meta refreshes only an unexpired long-lived token; run
+  `login`), and on Path A a token recorded as less than 24 hours old, naming
+  the first instant a refresh can succeed. A bare hand-set record is not
+  acted on (CC-AUTH-82, CC-AUTH-83).
 - `instagram_list_comments` now says that on a post boosted as an ad the
   listing also includes the comments on the ad, which the post's
   `comments_count` leaves out (CC-COM-30).

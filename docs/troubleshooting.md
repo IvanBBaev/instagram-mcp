@@ -50,6 +50,10 @@ or **earlier** if the user changed their Instagram password or revoked the app
 
 - **Refreshable?** Run `npx instagram-mcp-ai refresh`. Path A needs the token to
   be **≥ 24 h old and unexpired**; an already-expired token cannot be resurrected.
+  When `login` / `refresh` recorded the token's expiry, `refresh` checks both
+  before sending anything: an expired token is refused with a pointer to
+  `login`, and a Path A token under 24 hours old with the time to retry
+  (CC-AUTH-82, CC-AUTH-83).
 - **Not refreshable** (expired, revoked, or never went through `login`): run
   `npx instagram-mcp-ai login --path <ig|fb>` to obtain a fresh long-lived token.
 - If the token was injected via the client `env`, the server cannot rotate it in

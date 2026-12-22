@@ -6,7 +6,7 @@
  * the profile and injects the provider and the clock;
  * this module owns the order of mint → register → persist (F-4).
  */
-import { refreshToken } from '../core/refresh.js';
+import { assertRefreshable, refreshToken } from '../core/refresh.js';
 import { registerSecret } from '../core/redact.js';
 import { expiryLabel } from '../core/time.js';
 import type { CredentialProvider, ResolvedProfile } from '../core/types.js';
@@ -22,6 +22,15 @@ export interface RefreshDeps {
 /** Run `refresh`; resolves to the process exit code. A failure rejects. */
 export async function runRefresh(deps: RefreshDeps): Promise<number> {
   const { profile } = deps;
+  // A refresh the recorded expiry already shows Meta will reject (an expired
+  // token, or a Path A token under 24 hours old) is refused here, before the
+  // token leaves the process (CC-AUTH-82, CC-AUTH-83).
+  assertRefreshable({
+    authPath: profile.authPath,
+    expiresAtSec: profile.tokenExpiresAtSec,
+    expiryUnverified: profile.tokenExpiryUnverified === true,
+    nowMs: deps.nowMs,
+  });
   // No Graph seam here on purpose: the token-exchange endpoints authenticate
   // themselves, and the seam would append `access_token`/`appsecret_proof` on
   // top of that — see the transport note in core/refresh.ts.

@@ -60,7 +60,7 @@ import { MAX_RESPONSE_BYTES, readCappedText } from './body.js';
 import { mapGraphError, toInstagramError } from './errors.js';
 import { buildUrl } from './host.js';
 import { createRedactor, surfaceForms } from './redact.js';
-import { expiryFromLifetime } from './time.js';
+import { expiryFromLifetime, isRecordableExpiry, isoFromEpochSeconds } from './time.js';
 import { InstagramError } from './types.js';
 // `IgRequestFn` is deliberately NOT imported here: this module must not be able
 // to reach the auth-injecting Graph seam even by accident (see the header).
@@ -335,6 +335,72 @@ export interface RefreshParams {
    * auth-injecting `IgRequestFn` (module doc).
    */
   exchange?: TokenExchangeFn;
+}
+
+/**
+ * Seconds a long-lived Instagram User token lives from its exchange or refresh.
+ * Meta: long-lived tokens are "valid for 60 days", and "Refreshed tokens are
+ * valid for 60 days from the date at which they are refreshed."
+ */
+export const IG_LONG_LIVED_LIFETIME_SEC = 60 * 86_400;
+
+/**
+ * The youngest long-lived Instagram User token `refresh_access_token` accepts.
+ * Meta: the token must be "at least 24 hours old but has not expired".
+ */
+export const IG_MIN_REFRESH_AGE_SEC = 86_400;
+
+/** Inputs for {@link assertRefreshable}. */
+export interface RefreshableParams {
+  authPath: AuthPath;
+  /** The profile's recorded expiry (`IG_TOKEN_EXPIRES_AT`), Unix seconds, `0` = never. */
+  expiresAtSec?: number;
+  /** The record is bare (set by hand), so it says nothing certain about this token. */
+  expiryUnverified?: boolean;
+  nowMs: number;
+}
+
+/**
+ * Refuse a refresh that the recorded expiry already shows Meta will reject,
+ * before any request is made (CC-AUTH-82, CC-AUTH-83). Both exchanges refuse an
+ * expired token — `refresh_access_token` takes "The valid (unexpired)
+ * long-lived Instagram User Access Token", and for Facebook Login "You can not
+ * use an expired token to request a long-lived token" — and the Instagram one
+ * also refuses a token younger than 24 hours.
+ *
+ * Only a record bound to the token by its fingerprint is acted on. No record,
+ * `0` (never expires), a bare hand-set record (CC-AUTH-70) or a value that is
+ * not a recordable instant leaves the decision to Meta, as before. The age is
+ * inferred from the record: `login` and `refresh` store `now + expires_in`,
+ * and Meta gives a fresh Instagram token 60 days, so a record further than 59
+ * days ahead belongs to a token issued less than 24 hours ago.
+ *
+ * @throws {@link InstagramError} kind `validation` when the refresh cannot succeed.
+ */
+export function assertRefreshable(params: RefreshableParams): void {
+  const { authPath, expiresAtSec, expiryUnverified, nowMs } = params;
+  if (expiresAtSec === undefined || expiresAtSec === 0 || expiryUnverified === true) return;
+  if (!isRecordableExpiry(expiresAtSec)) return;
+  const expiresAt = isoFromEpochSeconds(expiresAtSec) as string;
+  if (expiresAtSec * 1000 <= nowMs) {
+    throw new InstagramError(
+      `Refresh refused before any request: the recorded expiry of this ${authPath} token ` +
+        `(${expiresAt}) has passed, and Meta refreshes only an unexpired long-lived token. ` +
+        'Run the `login` CLI to obtain a new one.',
+      { kind: 'validation' },
+    );
+  }
+  if (authPath !== 'ig-login') return;
+  const earliestSec = expiresAtSec - IG_LONG_LIVED_LIFETIME_SEC + IG_MIN_REFRESH_AGE_SEC;
+  if (earliestSec * 1000 > nowMs) {
+    throw new InstagramError(
+      `Refresh refused before any request: the recorded expiry (${expiresAt}) shows this ` +
+        'ig-login token was issued less than 24 hours ago, and Meta refreshes a long-lived ' +
+        'Instagram token only once it is at least 24 hours old. Run `refresh` again after ' +
+        `${isoFromEpochSeconds(earliestSec) as string}.`,
+      { kind: 'validation' },
+    );
+  }
 }
 
 /**

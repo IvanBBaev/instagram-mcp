@@ -15,7 +15,10 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { InstagramError, type AuthPath } from '../../src/core/types.js';
 import {
+  assertRefreshable,
   createTokenExchange,
+  IG_LONG_LIVED_LIFETIME_SEC,
+  IG_MIN_REFRESH_AGE_SEC,
   refreshToken,
   type TokenExchangeFn,
   type TokenExchangeRequest,
@@ -1878,13 +1881,16 @@ test('refresh exposes no automatic refresh-decision helper, because nothing refr
   // the tools report. Re-adding such a helper is a design change that must come
   // with the caller the docs would then have to describe. The redaction helper
   // `surfaceForms` (CC-AUTH-76) lives in `core/redact.ts` since 2026-09-30.
+  // `assertRefreshable` (CC-AUTH-82, CC-AUTH-83) is no such helper: it decides
+  // nothing about WHEN to refresh, only refuses an operator's `refresh` that
+  // Meta would reject, and `cli/refresh.ts` is its caller.
   const mod: Record<string, unknown> = await import('../../src/core/refresh.js');
   assert.equal('needsRefresh' in mod, false);
   assert.deepEqual(
     Object.keys(mod)
       .filter((k) => typeof mod[k] === 'function')
       .sort(),
-    ['createTokenExchange', 'refreshToken'],
+    ['assertRefreshable', 'createTokenExchange', 'refreshToken'],
   );
 });
 
@@ -1957,4 +1963,106 @@ test('a non-function transport at the exchange seam fails closed, off the networ
     globalThis.fetch = rail;
   }
   assert.equal(fetches, 0, 'a refused transport must not fall back to the live network');
+});
+
+// --- assertRefreshable (CC-AUTH-82, CC-AUTH-83) -----------------------------
+
+const NOW_SEC = NOW_MS / 1000;
+
+/** The refusal `assertRefreshable` raises for `params`, or `undefined`. */
+function refreshRefusal(params: Parameters<typeof assertRefreshable>[0]): string | undefined {
+  try {
+    assertRefreshable(params);
+    return undefined;
+  } catch (err) {
+    assert.ok(err instanceof InstagramError, `expected an InstagramError, got ${String(err)}`);
+    assert.equal(err.kind, 'validation');
+    return err.message;
+  }
+}
+
+test('refresh refuses a token whose bound recorded expiry has passed, on both paths (CC-AUTH-82)', () => {
+  // Meta: refresh_access_token takes "The valid (unexpired) long-lived Instagram
+  // User Access Token", and for Facebook Login "You can not use an expired token
+  // to request a long-lived token." Expiry at exactly now is already expired, as
+  // in `summarizeTokenExpiry`.
+  for (const authPath of ['ig-login', 'fb-login'] as const) {
+    for (const expiresAtSec of [NOW_SEC - 1, NOW_SEC]) {
+      assert.equal(
+        refreshRefusal({ authPath, expiresAtSec, nowMs: NOW_MS }),
+        `Refresh refused before any request: the recorded expiry of this ${authPath} token ` +
+          `(${new Date(expiresAtSec * 1000).toISOString()}) has passed, and Meta refreshes only ` +
+          'an unexpired long-lived token. Run the `login` CLI to obtain a new one.',
+        `${authPath} @ ${expiresAtSec}`,
+      );
+    }
+  }
+});
+
+test('refresh leaves the verdict to Meta when no bound expiry is recorded (CC-AUTH-82)', () => {
+  // No record, the never-expires sentinel, a bare hand-set record (CC-AUTH-70)
+  // and a value that is not a recordable instant say nothing certain about the
+  // token, so they never block a refresh.
+  for (const authPath of ['ig-login', 'fb-login'] as const) {
+    assert.equal(refreshRefusal({ authPath, nowMs: NOW_MS }), undefined);
+    assert.equal(refreshRefusal({ authPath, expiresAtSec: 0, nowMs: NOW_MS }), undefined);
+    assert.equal(
+      refreshRefusal({
+        authPath,
+        expiresAtSec: NOW_SEC - 1,
+        expiryUnverified: true,
+        nowMs: NOW_MS,
+      }),
+      undefined,
+    );
+    for (const odd of [Number.POSITIVE_INFINITY, Number.NaN, -1, 1.5]) {
+      assert.equal(refreshRefusal({ authPath, expiresAtSec: odd, nowMs: NOW_MS }), undefined);
+    }
+    // A live record with days to go is refreshable.
+    assert.equal(
+      refreshRefusal({ authPath, expiresAtSec: NOW_SEC + 30 * 86_400, nowMs: NOW_MS }),
+      undefined,
+    );
+  }
+});
+
+test('refresh refuses an ig-login token recorded as less than 24 hours old (CC-AUTH-83)', () => {
+  // Meta: the token must be "at least 24 hours old but has not expired", and a
+  // fresh long-lived token lives 60 days. A record 60 days ahead is a token
+  // minted just now; refreshable from 24 hours after issue.
+  assert.equal(IG_LONG_LIVED_LIFETIME_SEC, 5_184_000);
+  assert.equal(IG_MIN_REFRESH_AGE_SEC, 86_400);
+  const minted = NOW_SEC + IG_LONG_LIVED_LIFETIME_SEC;
+  assert.equal(
+    refreshRefusal({ authPath: 'ig-login', expiresAtSec: minted, nowMs: NOW_MS }),
+    'Refresh refused before any request: the recorded expiry (2024-01-13T22:13:20.000Z) shows ' +
+      'this ig-login token was issued less than 24 hours ago, and Meta refreshes a long-lived ' +
+      'Instagram token only once it is at least 24 hours old. Run `refresh` again after ' +
+      '2023-11-15T22:13:20.000Z.',
+  );
+  // One second short of a day old is still refused; exactly a day old is not.
+  const dayOld = NOW_SEC + IG_LONG_LIVED_LIFETIME_SEC - IG_MIN_REFRESH_AGE_SEC;
+  assert.notEqual(
+    refreshRefusal({ authPath: 'ig-login', expiresAtSec: dayOld + 1, nowMs: NOW_MS }),
+    undefined,
+  );
+  assert.equal(
+    refreshRefusal({ authPath: 'ig-login', expiresAtSec: dayOld, nowMs: NOW_MS }),
+    undefined,
+  );
+  // The 24-hour rule is Instagram Login's; the Facebook exchange has none.
+  assert.equal(
+    refreshRefusal({ authPath: 'fb-login', expiresAtSec: minted, nowMs: NOW_MS }),
+    undefined,
+  );
+  // A bare hand-set record is not acted on here either.
+  assert.equal(
+    refreshRefusal({
+      authPath: 'ig-login',
+      expiresAtSec: minted,
+      expiryUnverified: true,
+      nowMs: NOW_MS,
+    }),
+    undefined,
+  );
 });

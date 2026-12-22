@@ -2151,6 +2151,54 @@ test('refresh exits when it is done instead of falling through into a server sta
   }
 });
 
+test('refresh refuses an expired or day-old recorded token before any request (CC-AUTH-82, CC-AUTH-83)', async () => {
+  // The record is the one `login` / `refresh` write: `<seconds>:<fingerprint>`
+  // beside the token it describes, from the same source, so it is bound.
+  const nowMs = 1_755_000_000_000;
+  const nowSec = nowMs / 1000;
+  const cases: [string, number, string][] = [
+    [
+      'expired',
+      nowSec - 60,
+      'instagram-mcp-ai failed to start: Refresh refused before any request: the recorded ' +
+        'expiry of this ig-login token (2025-08-12T11:59:00.000Z) has passed, and Meta ' +
+        'refreshes only an unexpired long-lived token. Run the `login` CLI to obtain a new one.\n',
+    ],
+    [
+      'minted an hour ago',
+      nowSec - 3600 + 5_184_000,
+      'instagram-mcp-ai failed to start: Refresh refused before any request: the recorded ' +
+        'expiry (2025-10-11T11:00:00.000Z) shows this ig-login token was issued less than 24 ' +
+        'hours ago, and Meta refreshes a long-lived Instagram token only once it is at least ' +
+        '24 hours old. Run `refresh` again after 2025-08-13T11:00:00.000Z.\n',
+    ],
+  ];
+  for (const [label, expiresAtSec, expected] of cases) {
+    const sandbox = await makeSandbox();
+    try {
+      const run = runEntry(sandbox, ['refresh'], {
+        env: {
+          IG_ACCESS_TOKEN: TOKEN,
+          IG_AUTH_PATH: 'ig-login',
+          IG_TOKEN_EXPIRES_AT: `${expiresAtSec}:${tokenFingerprint(TOKEN)}`,
+          IG_TEST_FAKE_NOW_MS: String(nowMs),
+        },
+        routes: [
+          {
+            match: '/refresh_access_token',
+            body: { access_token: 'IGQ-must-not-be-minted', expires_in: 5_184_000 },
+          },
+        ],
+      });
+      assert.equal(run.status, 1, `${label}: ${run.stderr}`);
+      assert.equal(run.stderr, expected, label);
+      assert.deepEqual(await recordedRequests(sandbox), [], `${label}: nothing is sent`);
+    } finally {
+      await sandbox.cleanup();
+    }
+  }
+});
+
 test('refresh reports an unknown expiry when the upstream omits expires_in', async () => {
   const sandbox = await makeSandbox();
   try {

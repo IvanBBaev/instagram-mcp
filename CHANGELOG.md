@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_comments` now says that on a post boosted as an ad the
+  listing also includes the comments on the ad, which the post's
+  `comments_count` leaves out (CC-COM-30).
 - `instagram_list_comments`, `instagram_create_comment` and
   `instagram_reply_to_comment` now say what Meta allows on a collaborative
   post the account co-authored but does not own: its comments are served only

@@ -236,6 +236,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_comments`, `instagram_create_comment` and
+  `instagram_reply_to_comment` now say what Meta allows on a collaborative
+  post the account co-authored but does not own: its comments are served only
+  by `collaborative_media_comments`, which this server does not call, and a
+  collaborator may not comment or reply there (CC-COM-29).
+- `instagram_hide_comment` and `instagram_unhide_comment` now say only the
+  owner of the media a comment is on may hide or unhide it (CC-COM-28).
 - `instagram_get_account_insights` now says its figures can lag up to 48
   hours, so the most recent day may read low, as `instagram_get_media_insights`
   already did (CC-INS-36).

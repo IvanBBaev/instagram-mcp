@@ -121,6 +121,26 @@ const applyField = z
 // TRUE on a non-read-only tool, so omitting it would advertise a reversible
 // write as destructive. The same contract test derives it from the gate.
 
+/**
+ * Meta's IG Media Comments reference: on collaborative media where the app
+ * user is an accepted collaborator rather than the owner, "Collaborators can
+ * only read these comments. They can't create, reply to, hide, or delete
+ * them." (CC-COM-29). Hiding and deleting are covered by
+ * {@link OWNER_MODERATION_NOTE} and the delete description.
+ */
+const COLLABORATOR_WRITE_NOTE =
+  "On a collaborative post the account co-authored but does not own, Meta's reference lets it " +
+  'read the comments but not comment or reply there. ';
+
+/**
+ * Meta's IG Comment reference: hiding or unhiding needs a token "from the user
+ * who owns the media object that was commented on" (CC-COM-28), the same rule
+ * the delete description already states.
+ */
+const OWNER_MODERATION_NOTE =
+  'Meta lets only the owner of the media the comment is on hide or unhide it, which rules out ' +
+  "a comment on another account's post, a collaborative one included. ";
+
 const replyToCommentTool = defineTool({
   name: 'instagram_reply_to_comment',
   title: 'Reply to a comment',
@@ -128,7 +148,9 @@ const replyToCommentTool = defineTool({
     'Post a threaded reply under an existing comment (POST /{comment-id}/replies). ' +
     'Instagram threads replies one level deep: a reply to a reply is added under its top-level ' +
     "comment. Meta's reference says a hidden comment, or a comment on live video, cannot be " +
-    'replied to. Preview by default; ' +
+    'replied to. ' +
+    COLLABORATOR_WRITE_NOTE +
+    'Preview by default; ' +
     're-run with apply:true (or set IG_WRITE_MODE=apply) to perform the reply.',
   package: 'comments',
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -168,7 +190,9 @@ const createCommentTool = defineTool({
   name: 'instagram_create_comment',
   title: 'Create a comment',
   description:
-    'Post a new top-level comment on a media object (POST /{media-id}/comments). Preview by default; ' +
+    'Post a new top-level comment on a media object (POST /{media-id}/comments). ' +
+    COLLABORATOR_WRITE_NOTE +
+    'Preview by default; ' +
     're-run with apply:true (or set IG_WRITE_MODE=apply) to perform the comment.',
   package: 'comments',
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -209,8 +233,9 @@ const hideCommentTool = defineTool({
   description:
     'Hide a comment (POST /{comment-id}?hide=true) — reversible moderation, preferred over delete. ' +
     'Idempotent: hiding an already-hidden comment leaves it hidden. A comment the media owner made on ' +
-    'its own media always stays visible: Instagram accepts the call but hides nothing. Comments on ' +
-    'live video are not supported. Preview by ' +
+    'its own media always stays visible: Instagram accepts the call but hides nothing. ' +
+    OWNER_MODERATION_NOTE +
+    'Comments on live video are not supported. Preview by ' +
     'default; re-run with apply:true (or set IG_WRITE_MODE=apply) to perform the change.',
   package: 'comments',
   annotations: {
@@ -257,7 +282,9 @@ const unhideCommentTool = defineTool({
   title: 'Unhide a comment',
   description:
     'Unhide a previously hidden comment (POST /{comment-id}?hide=false). Idempotent: unhiding a ' +
-    'visible comment leaves it visible. Comments on live video are not supported. Preview by ' +
+    'visible comment leaves it visible. ' +
+    OWNER_MODERATION_NOTE +
+    'Comments on live video are not supported. Preview by ' +
     'default; re-run with apply:true (or set ' +
     'IG_WRITE_MODE=apply) to perform the change.',
   package: 'comments',

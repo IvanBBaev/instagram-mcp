@@ -10,6 +10,7 @@
  */
 import { InstagramError, type IgRequestFn } from '../core/types.js';
 import { describeWireValue, isRecordableExpiry, isoFromEpochSeconds } from '../core/time.js';
+import { visibleText } from '../core/untrusted.js';
 import { fetchPagedEdge, type PagedResult } from './media.js';
 
 // --- get_account -----------------------------------------------------------
@@ -162,6 +163,14 @@ export async function listLinkedAccounts(
 
 // --- token_status ----------------------------------------------------------
 
+/** Why Meta would refuse a request made with the inspected token. `message` is
+ * upstream free text: quote or fence it before it reaches a reader. */
+export interface TokenErrorInfo {
+  code?: number;
+  subcode?: number;
+  message?: string;
+}
+
 /** Parsed `GET /debug_token` payload (Path B). Fields are optional — Meta may
  * omit them, and `expires_at === 0` means the token never expires. */
 export interface DebugTokenInfo {
@@ -174,6 +183,8 @@ export interface DebugTokenInfo {
   expiresAtSec?: number;
   /** Unix seconds; Path-B data-access window end (independent of token validity). */
   dataAccessExpiresAtSec?: number;
+  /** Present only when Meta reported a readable `error` for the token. */
+  error?: TokenErrorInfo;
 }
 
 interface DebugTokenWire {
@@ -185,7 +196,26 @@ interface DebugTokenWire {
     scopes?: string[];
     expires_at?: number;
     data_access_expires_at?: number;
+    error?: unknown;
   };
+}
+
+/**
+ * The `error` object of a `debug_token` answer: "Any error that a request to the
+ * graph api would return due to the access token" (Meta's reference), i.e. the
+ * reason an invalid token is invalid. It is a diagnostic aid, so a malformed one
+ * is dropped field by field rather than failing the introspection, and one with
+ * nothing usable in it reads as absent (CC-AUTH-85).
+ */
+function readTokenError(value: unknown): TokenErrorInfo | undefined {
+  if (!isObjectBody(value)) return undefined;
+  const wire = value as Record<string, unknown>;
+  const error: TokenErrorInfo = {};
+  if (Number.isSafeInteger(wire.code)) error.code = wire.code as number;
+  if (Number.isSafeInteger(wire.subcode)) error.subcode = wire.subcode as number;
+  const message = visibleText(wire.message);
+  if (message !== undefined) error.message = message;
+  return Object.keys(error).length > 0 ? error : undefined;
 }
 
 /**
@@ -218,7 +248,7 @@ export async function debugToken(
   // Equivalent-mutant note: `??` and `||` are indistinguishable here too, and
   // for a stronger reason than at the list edge above. `d` is only ever read
   // through optional property accesses, so ANY falsy-but-not-nullish stand-in a
-  // `||` would substitute yields `undefined` for all seven fields
+  // `||` would substitute yields `undefined` for all eight fields
   // — character-for-character the same summary `{}` produces. That is why the
   // exact set does not have to be enumerated correctly for the conclusion to
   // hold, and the enumeration above it was wrong until 2026-09-23: `JSON.parse`
@@ -234,6 +264,7 @@ export async function debugToken(
     scopes: d.scopes,
     expiresAtSec: d.expires_at,
     dataAccessExpiresAtSec: d.data_access_expires_at,
+    error: readTokenError(d.error),
   };
 }
 

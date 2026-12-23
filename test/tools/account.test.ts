@@ -822,6 +822,7 @@ test('token_status on fb-login reports unknown expiry when debug_token omits exp
       note: 'Usage headers are parsed by the HTTP client; the last-seen snapshot is not exposed through the tool context yet.',
     },
     isValid: true,
+    tokenError: undefined,
     scopes: ['instagram_basic'],
     expiryState: 'unknown',
     expiresAt: undefined,
@@ -829,6 +830,52 @@ test('token_status on fb-login reports unknown expiry when debug_token omits exp
     dataAccessExpiresAt: undefined,
     warning: 'Token expiry is unknown: `debug_token` reported no `expires_at` for this token.',
   });
+});
+
+test('token_status says why an invalid token is invalid, and what to do about it (CC-AUTH-85)', async () => {
+  const nowMs = 10 * DAY;
+  const status = async (data: Record<string, unknown>) => {
+    const { req } = stubReq(() => ({ data: { expires_at: 0, ...data } }));
+    const ctx = makeCtx({
+      req,
+      clock: fakeClock(nowMs),
+      profile: { authPath: 'fb-login', accessToken: 'placeholder-token' },
+    });
+    return sc(await tool('instagram_token_status').handler({}, ctx));
+  };
+  const invalid =
+    'Meta reports this token as invalid (is_valid=false): run the `login` CLI to obtain a new token.';
+
+  const expired = await status({
+    is_valid: false,
+    error: { code: 190, subcode: 463, message: 'Session\nhas expired.' },
+  });
+  assert.equal(expired.isValid, false);
+  assert.deepEqual(expired.tokenError, {
+    code: 190,
+    subcode: 463,
+    message: fence('Session\\u{a}has expired.'),
+  });
+  assert.equal(expired.warning, invalid);
+
+  // The invalid-token sentence leads; the others still follow it.
+  const lapsed = await status({ is_valid: false, data_access_expires_at: 1 });
+  assert.equal(lapsed.tokenError, undefined);
+  assert.ok(String(lapsed.warning).startsWith(`${invalid} `), String(lapsed.warning));
+
+  // Bounded, and cut between words so a secret is never cut in half.
+  const long = await status({
+    is_valid: false,
+    error: { message: `${'a'.repeat(295)} secretlike` },
+  });
+  assert.deepEqual(long.tokenError, {
+    message: fence(`${'a'.repeat(295)} … (306 characters in all)`),
+  });
+
+  // An error without a message is published as it is; a valid token warns of nothing.
+  const codeOnly = await status({ is_valid: true, error: { code: 190 } });
+  assert.deepEqual(codeOnly.tokenError, { code: 190 });
+  assert.equal(codeOnly.warning, undefined);
 });
 
 test('token_status (Path A) reports expiry unknown and makes no network call (CC-AUTH-7)', async () => {
@@ -843,7 +890,7 @@ test('token_status (Path A) reports expiry unknown and makes no network call (CC
   // Pinned WHOLE, the way the fb-login body already is further up ("token_status
   // on fb-login reports unknown expiry when debug_token omits expires_at"). The
   // two arms of this handler build two DIFFERENT objects -- Path B spreads
-  // `base` and adds seven debug_token fields, Path A spreads `base` and adds two
+  // `base` and adds eight debug_token fields, Path A spreads `base` and adds two
   // -- so a whole pin on one arm says nothing at all about the other, and until
   // now only Path B had one. The reads replaced here (`body.authPath`,
   // `body.expiryState`, `body.isValid`, `body.scopes`, `body.tokenConfigured`,
@@ -1594,6 +1641,21 @@ test('real McpServer: the published contract of instagram_token_status is pinned
               description: 'Whether Meta-app credentials (app ID) are configured.',
             },
             isValid: { type: 'boolean', description: 'debug_token validity (Path B only).' },
+            tokenError: {
+              type: 'object',
+              properties: {
+                code: { type: 'number', description: 'Graph error code.' },
+                subcode: { type: 'number', description: 'Graph error subcode.' },
+                message: {
+                  type: 'string',
+                  description: 'Error message from Meta (untrusted, fenced).',
+                },
+              },
+              additionalProperties: false,
+              description:
+                'Error a Graph request with this token would return, when debug_token reports ' +
+                'one (Path B only).',
+            },
             scopes: {
               type: 'array',
               items: { type: 'string' },
@@ -1638,7 +1700,7 @@ test('real McpServer: the published contract of instagram_token_status is pinned
             },
           },
           // The six always-answerable fields are required; everything that may
-          // be unknowable (`isValid`, `scopes`, `expiresAt`, `daysLeft`,
+          // be unknowable (`isValid`, `tokenError`, `scopes`, `expiresAt`, `daysLeft`,
           // `dataAccessExpiresAt`) is optional, and so is `accountId`, which a
           // freshly configured profile has not resolved yet. Requiring any of
           // those would make this diagnostic fail output validation precisely on

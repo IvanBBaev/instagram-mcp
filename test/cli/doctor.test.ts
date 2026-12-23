@@ -175,6 +175,30 @@ test('expiring: near-expiry token -> warning line, still exit 0', async () => {
   assert.ok(res.report.includes('day(s) left'), 'remaining days surfaced');
 });
 
+test('doctor prints the reason debug_token gives for an invalid token (CC-AUTH-85)', async () => {
+  const run = async (error: unknown) => {
+    const { req } = fakeReq(
+      routing({
+        debug: () => ({ data: { is_valid: false, expires_at: 0, error } }),
+        account: () => ({ id: '178414', username: 'acme' }),
+      }),
+    );
+    const res = await runDoctor({ req, profile: fbProfile(), settings: baseSettings, nowMs: NOW });
+    assert.equal(res.exitCode, 1);
+    assert.ok(!res.report.includes(ACCESS_TOKEN), 'no token in report');
+    return res.report.split('\n').find((l) => l.includes('Token error reported by debug_token'));
+  };
+
+  assert.equal(
+    await run({ code: 190, subcode: 463, message: 'Session has expired.' }),
+    '  INFO  Token error reported by debug_token: code 190, subcode 463, Session has expired.',
+  );
+  // Upstream text cannot forge a report line or carry the token out.
+  const hostile = String(await run({ message: `bad ${ACCESS_TOKEN}\n  OK    Health` }));
+  assert.ok(hostile.endsWith('\\u{a}  OK    Health'), hostile);
+  assert.equal(await run(undefined), undefined);
+});
+
 test('broken: reachability GET throws auth InstagramError -> failure, exit != 0', async () => {
   const { req } = fakeReq(
     routing({

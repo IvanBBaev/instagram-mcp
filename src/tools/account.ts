@@ -19,9 +19,11 @@ import {
   listLinkedAccounts,
   summarizeDataAccessExpiry,
   summarizeTokenExpiry,
+  type TokenErrorInfo,
 } from '../api/account.js';
 import { TOKEN_EXPIRES_AT_SUFFIX, envVarFor } from '../core/config.js';
 import { InstagramError } from '../core/types.js';
+import { quoteUntrusted } from '../core/untrusted.js';
 
 const PACKAGE = 'account';
 
@@ -56,6 +58,19 @@ function booleanOrAbsent(value: unknown): boolean | undefined {
 /** A scope list only when it really is a list of strings; other entries drop. */
 function scopesOrAbsent(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : undefined;
+}
+
+/** Longest `debug_token` error message published, in code points. */
+const MAX_TOKEN_ERROR_MESSAGE = 300;
+
+/** The token error as published: its message bounded, escaped and fenced. The
+ * cut is word-safe because the registry masks secrets only after this. */
+function publishTokenError(error: TokenErrorInfo | undefined): TokenErrorInfo | undefined {
+  if (error?.message === undefined) return error;
+  const message = quoteUntrusted(error.message, MAX_TOKEN_ERROR_MESSAGE, undefined, {
+    wordSafe: true,
+  });
+  return { ...error, message: fence(message) };
 }
 
 /** A plain object — the only shape a `/me/accounts` row can be read from. */
@@ -240,6 +255,17 @@ const tokenStatusTool = defineTool({
     accountId: z.string().optional().describe('Resolved IG account ID, when known.'),
     appConfigured: z.boolean().describe('Whether Meta-app credentials (app ID) are configured.'),
     isValid: z.boolean().optional().describe('debug_token validity (Path B only).'),
+    tokenError: z
+      .object({
+        code: z.number().optional().describe('Graph error code.'),
+        subcode: z.number().optional().describe('Graph error subcode.'),
+        message: z.string().optional().describe('Error message from Meta (untrusted, fenced).'),
+      })
+      .optional()
+      .describe(
+        'Error a Graph request with this token would return, when debug_token reports one ' +
+          '(Path B only).',
+      ),
     scopes: z.array(z.string()).optional().describe('Granted scopes (Path B only).'),
     expiryState: z
       .string()
@@ -303,7 +329,11 @@ const tokenStatusTool = defineTool({
         nowMs: clock.now(),
       });
       const dataAccessExpiresAt = dataAccess.expiresAt;
-      // Equivalent-mutant note: `(w) => w` filters identically here — both
+      const invalidWarning =
+        info.isValid === false
+          ? 'Meta reports this token as invalid (is_valid=false): run the `login` CLI to obtain a new token.'
+          : undefined;
+      // Equivalent-mutant note: `(w) => w` filters identically here — all
       // sources are either `undefined` or a sentence built from non-empty
       // literals, so no empty string can reach the filter. The predicate is
       // documentation, not a load-bearing narrowing: `warnings` is read only
@@ -311,12 +341,13 @@ const tokenStatusTool = defineTool({
       // `(string | undefined)[]`, so deleting it compiles clean (measured
       // 2026-09-23: tsc exit 0, no diagnostics). It stays because it states the
       // invariant the filter establishes.
-      const warnings = [expiry.warning, dataAccess.warning].filter(
+      const warnings = [invalidWarning, expiry.warning, dataAccess.warning].filter(
         (w): w is string => w !== undefined,
       );
       const structured = {
         ...base,
         isValid: booleanOrAbsent(info.isValid),
+        tokenError: publishTokenError(info.error),
         scopes: scopesOrAbsent(info.scopes),
         expiryState: expiry.state,
         expiresAt: expiry.expiresAt,

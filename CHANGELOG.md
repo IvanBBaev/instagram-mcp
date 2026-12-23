@@ -239,6 +239,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `login --scopes` takes a space-separated list as well as a comma-separated
   one, as Meta's `scope` parameter does. A spaced list was read as one scope
   name, which `--path ig` refused (CC-CFG-93).
+- `instagram_token_status` and `doctor` say why Meta considers a Path B token
+  invalid. `token_status` publishes the error `debug_token` reports as
+  `tokenError` and its `warning` now says to run `login`, where an invalid token
+  used to carry no warning; `doctor` prints the code, subcode and message
+  (CC-AUTH-85).
 - `instagram_get_account_insights` now says Meta does not return
   `follows_and_unfollows` for an account with fewer than 100 followers
   (CC-INS-43).

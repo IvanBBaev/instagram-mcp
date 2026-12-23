@@ -631,6 +631,16 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
             'see the reachability check below.',
         );
       }
+      if (info.error !== undefined) {
+        // Meta's own reason, beside the verdict rather than instead of it: the
+        // exit code follows `is_valid` alone (CC-AUTH-85).
+        const { code, subcode, message } = info.error;
+        const parts: string[] = [];
+        if (code !== undefined) parts.push(`code ${code}`);
+        if (subcode !== undefined) parts.push(`subcode ${subcode}`);
+        if (message !== undefined) parts.push(quoteMessage(message));
+        item('info', `Token error reported by debug_token: ${parts.join(', ')}`);
+      }
       const scopes = readScopes(info.scopes);
       if (info.scopes !== undefined && scopes === undefined) {
         // An unreadable grant is not a failed token: validity and reachability

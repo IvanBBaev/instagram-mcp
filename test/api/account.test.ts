@@ -464,7 +464,24 @@ test('debugToken reports every field unknown when the envelope has no data', asy
     scopes: undefined,
     expiresAtSec: undefined,
     dataAccessExpiresAtSec: undefined,
+    error: undefined,
   });
+});
+
+test('debugToken reads the reason an invalid token is invalid, field by field (CC-AUTH-85)', async () => {
+  const read = async (error: unknown): Promise<unknown> => {
+    const { req } = stubReq(() => ({ data: { is_valid: false, error } }));
+    return (await debugToken(req, { inputToken: 'placeholder-token' })).error;
+  };
+  const whole = { code: 190, subcode: 463, message: 'Session has expired.' };
+  assert.deepEqual(await read({ ...whole, extra: 'dropped' }), whole);
+  assert.deepEqual(await read({ code: 0 }), { code: 0 });
+  assert.deepEqual(await read({ code: '190', subcode: 463, message: 7 }), { subcode: 463 });
+  assert.deepEqual(await read({ code: 1.5, subcode: null, message: 'm' }), { message: 'm' });
+  // Nothing usable reads as absent, and never fails the introspection.
+  for (const nothing of [undefined, null, 'x', 7, [], [whole], {}, { message: ' \u200b' }]) {
+    assert.equal(await read(nothing), undefined, JSON.stringify(nothing));
+  }
 });
 
 test('debugToken refuses a body that is not an object instead of reporting it as undisclosed (CC-DATA-85)', async () => {
@@ -523,6 +540,7 @@ test('debugToken parses the { data } envelope on graph.facebook.com', async () =
     scopes: ['instagram_basic', 'pages_show_list'],
     expiresAtSec: 1_800_000_000,
     dataAccessExpiresAtSec: 1_790_000_000,
+    error: undefined,
   });
 });
 
@@ -534,7 +552,7 @@ test('debugToken passes falsy-but-present introspection fields through as themse
   // token that carries no permissions at all, as opposed to `scopes` absent,
   // which is "not inspected". The envelope test above supplies only the truthy
   // spelling of each, so a `|| undefined` or a `?.length ? … : undefined` on any
-  // of the seven lines survives it — and turns a dead or scope-less token into
+  // of these seven lines survives it — and turns a dead or scope-less token into
   // an uninspectable one in `token_status`, exactly the report an operator gets
   // for a token that is fine but merely unknown.
   const { req } = stubReq(() => ({
@@ -559,6 +577,7 @@ test('debugToken passes falsy-but-present introspection fields through as themse
     scopes: [],
     expiresAtSec: 0,
     dataAccessExpiresAtSec: 0,
+    error: undefined,
   });
   // And the zero is the one `summarizeTokenExpiry` recognises, end to end.
   assert.deepEqual(

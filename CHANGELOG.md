@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `instagram_get_media_insights` description says that `likes`, `comments`,
+  `views` and `total_interactions` leave ads out while account-level `views`
+  and `total_interactions` include them, that `total_*` include ads, and that
+  Meta stores media metrics for up to 2 years (CC-INS-44).
 - `instagram_token_status` and `doctor` show when a Path B permission covers
   only the assets chosen at login. Such a token lists the same scopes as an
   unrestricted one; `token_status` now adds `limitedScopes` and `doctor` prints

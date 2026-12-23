@@ -1457,6 +1457,18 @@ test('media insights says story replies are 0 for stories from Europe or Japan (
   );
 });
 
+test('the media insights description says which figures leave ads out (CC-INS-44)', () => {
+  // Meta's media limitations: likes, comments, views and total_interactions
+  // "report organic interaction metrics only", total_* include promoted media,
+  // and "Metrics data is stored for up to 2 years". Without this, a gap to the
+  // account-level figures of a boosted post reads as an error.
+  const d = toolByName('instagram_get_media_insights').description;
+  assertMentions(d, 'likes, comments, views and total_interactions are organic only');
+  assertMentions(d, 'account-level views and total_interactions include ads');
+  assertMentions(d, 'total_likes, total_comments and total_views include ads.');
+  assertMentions(d, 'Meta stores media metrics for up to 2 years.');
+});
+
 /**
  * The exact contract the four insights tools publish, transcribed by hand from
  * src/tools/insights.ts rather than captured from the running server: an
@@ -1637,9 +1649,12 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'scope is missing, so re-authenticating does not help. The replies metric is 0 for a ' +
       'story created by a user in Europe or Japan and never counts replies from users there, ' +
       'so it can read lower than the replies the story got. Carousel children have no insights, ' +
-      'and figures can lag up to 48 hours. A requested metric Instagram ' +
-      'returned no data for is listed in missingMetrics and explained in note; it is absent, ' +
-      'not zero.',
+      'and figures can lag up to 48 hours. Meta stores media metrics for up to 2 years. ' +
+      'likes, comments, views and total_interactions are organic only: interactions on ads that ' +
+      'use the media are not counted, while account-level views and total_interactions include ' +
+      'ads, so the two do not add up for boosted media; total_likes, total_comments and total_views include ads. ' +
+      'A requested metric Instagram returned no data for is listed in missingMetrics and ' +
+      'explained in note; it is absent, not zero.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',

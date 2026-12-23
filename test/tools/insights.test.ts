@@ -1550,8 +1550,9 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             'accounts_engaged, total_interactions, likes, comments, shares, saves, replies, ' +
             'follows_and_unfollows, profile_links_taps; with metric_type "time_series" it ' +
             'defaults to reach; with a breakdown it defaults to the metrics that breakdown ' +
-            'supports. "reposts" is opt-in (never part of a default). impressions ' +
-            'and video_views no longer exist at Meta and are rejected; profile_views and ' +
+            'supports. "reposts" is opt-in (never part of a default). ' +
+            'follows_and_unfollows is not returned for an account with fewer than 100 ' +
+            'followers. impressions and video_views no longer exist at Meta and are rejected; profile_views and ' +
             'website_clicks still do, but this server does not offer them.',
         },
         period: {

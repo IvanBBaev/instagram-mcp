@@ -113,7 +113,7 @@ function runNode(args: string[], cwd: string): SpawnSyncReturns<string> {
   for (const key of Object.keys(env)) {
     if (key.startsWith('IG_')) delete env[key];
   }
-  return spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 20000 });
+  return spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 120_000 });
 }
 
 /** The one thing the launcher itself contributes to a failed hand-off. */

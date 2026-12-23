@@ -122,6 +122,14 @@ function baseEnv(sandbox: Sandbox, routes: StubRoute[]): Record<string, string |
   };
 }
 
+/**
+ * How long a child may take before the test calls it hung. It only has to be
+ * finite: no test here measures speed, and a healthy child ends the wait as soon
+ * as it is done. A tight limit fails healthy children on an overloaded machine,
+ * where starting Node alone can take longer than 20 seconds.
+ */
+const HANG_GUARD_MS = 120_000;
+
 interface RunOptions {
   routes?: StubRoute[];
   env?: Record<string, string | undefined>;
@@ -144,7 +152,7 @@ function runEntry(sandbox: Sandbox, args: string[], opts: RunOptions = {}): RunR
     env: { ...baseEnv(sandbox, opts.routes ?? []), ...opts.env },
     encoding: 'utf8',
     input: opts.stdin ?? '',
-    timeout: 20_000,
+    timeout: HANG_GUARD_MS,
   });
   assert.equal(result.error, undefined, `spawn failed: ${String(result.error)}`);
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -2535,7 +2543,7 @@ function startEntry(sandbox: Sandbox, args: string[], opts: RunOptions = {}): Ru
     child,
     stderr: () => stderrText,
     waitForStderr: async (re) => {
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       while (!re.test(stderrText)) {
         if (exited !== undefined) {
           throw new Error(
@@ -2586,7 +2594,7 @@ test('a 2026-07-28 client is served the modern era on stdio: discover, then cach
       for (const part of parts) if (part.trim() !== '') lines.push(part);
     });
     const awaitResponse = async (id: number): Promise<Record<string, unknown>> => {
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       for (;;) {
         const hit = lines
           .map((l) => JSON.parse(l) as Record<string, unknown>)
@@ -2681,7 +2689,7 @@ test('the stdio transport speaks MCP on stdout and keeps every diagnostic on std
     });
 
     const awaitResponse = async (id: number): Promise<Record<string, unknown>> => {
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       for (;;) {
         const hit = lines
           .map((l) => JSON.parse(l) as Record<string, unknown>)
@@ -2862,18 +2870,18 @@ test('stdin EOF at a pending write confirmation exits at once and performs nothi
         arguments: { commentId: '17890000000000001', apply: true },
       },
     });
-    const deadline = Date.now() + 15_000;
+    const deadline = Date.now() + HANG_GUARD_MS;
     while (!stdout.includes('"method":"elicitation/create"')) {
       if (Date.now() > deadline) throw new Error(`no confirmation prompt: ${stdout}`);
       await delay(25);
     }
 
     running.child.stdin.end();
-    // Far inside the 120 s prompt budget: an exit here can only be the close.
+    // Inside the 120 s prompt budget: an exit here can only be the close.
     const backstop = new AbortController();
     const code = await Promise.race([
       exited,
-      delay(10_000, 'still running' as const, { signal: backstop.signal }),
+      delay(60_000, 'still running' as const, { signal: backstop.signal }),
     ]).finally(() => backstop.abort());
     assert.equal(code, 0, `stderr: ${running.stderr()}`);
 
@@ -2942,7 +2950,7 @@ test('every configured secret is registered with the redactor, so no log can ech
     });
     const send = (msg: unknown): void => void running.child.stdin.write(`${JSON.stringify(msg)}\n`);
     const awaitResponse = async (id: number): Promise<void> => {
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       for (;;) {
         if (lines.some((l) => (JSON.parse(l) as { id?: number }).id === id)) return;
         if (Date.now() > deadline) throw new Error(`no response for id ${id}: ${lines.join('|')}`);
@@ -3038,7 +3046,7 @@ test('loading an env file puts nothing on stdout, so the JSON-RPC framing surviv
         })}\n`,
       );
 
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       while (!stdout.includes('"id":1')) {
         if (Date.now() > deadline) {
           throw new Error(`no initialize response; stdout was ${JSON.stringify(stdout)}`);
@@ -3133,7 +3141,7 @@ test('a dotenv knob in the environment cannot talk its way onto stdout or into t
         })}\n`,
       );
 
-      const deadline = Date.now() + 15_000;
+      const deadline = Date.now() + HANG_GUARD_MS;
       while (!stdout.includes('"id":1')) {
         if (Date.now() > deadline) {
           throw new Error(`no initialize response; stdout was ${JSON.stringify(stdout)}`);

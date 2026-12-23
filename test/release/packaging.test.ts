@@ -46,7 +46,7 @@ function runNode(args: string[], extraEnv: Record<string, string> = {}): SpawnSy
     cwd: repoRoot,
     env,
     encoding: 'utf8',
-    timeout: 20000,
+    timeout: 120_000,
   });
 }
 

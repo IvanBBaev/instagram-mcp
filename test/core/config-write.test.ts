@@ -2561,6 +2561,13 @@ async function plantLock(configDir: string, content: string, ageMs: number): Pro
 }
 
 const AN_HOUR_MS = 60 * 60 * 1000;
+/**
+ * A lock timeout under the 30 s stale age: a write that resolves within it has
+ * cleared the planted lock by asking its owner, since a lock left in place
+ * rejects the write. No elapsed-time check is needed, and none would hold on a
+ * loaded machine, where the write alone can take seconds.
+ */
+const BELOW_STALE_AGE_MS = 10_000;
 
 test('a live writer slower than the stale age keeps its lock, and no profile is lost (CC-CFG-58)', async (t) => {
   // The lock used to be judged by age alone: a writer stalled past 30 s (a hung
@@ -2628,13 +2635,11 @@ test('a fresh lock whose owner has exited on this host is cleared at once (CC-CF
   // asked directly, and a pid the kernel no longer knows (ESRCH) frees the lock.
   const configDir = await tempConfigDir();
   const lockPath = await plantLock(configDir, lockRecord(deadPid(), hostname()), 0);
-  const started = Date.now();
   await writeCredentials(
     'default',
     { accessToken: LONG_TOKEN, authPath: 'ig-login' },
-    { configDir, lockTimeoutMs: 2000 },
+    { configDir, lockTimeoutMs: BELOW_STALE_AGE_MS },
   );
-  assert.ok(Date.now() - started < 1500, 'cleared at once, not after a timeout');
   assert.equal((await parseEnvFile(envFileIn(configDir))).IG_ACCESS_TOKEN, LONG_TOKEN);
   assert.equal(existsSync(lockPath), false);
 });
@@ -2746,13 +2751,11 @@ test('a lock whose release failed is no longer held, so the next write clears it
       ownRecordShape(),
       `${label}: premise: the release failed and left this process's record`,
     );
-    const started = Date.now();
     await writeCredentials(
       'second',
       { accessToken: 'TEST_TOKEN_SECOND', authPath: 'ig-login' },
-      { configDir, lockTimeoutMs: 1500 },
+      { configDir, lockTimeoutMs: BELOW_STALE_AGE_MS },
     );
-    assert.ok(Date.now() - started < 1000, `${label}: cleared at once, not after a timeout`);
     assert.equal(existsSync(lockPath), false, `${label}: the ghost lock is gone`);
   }
 });
@@ -2852,13 +2855,11 @@ test('a nonced lock record names its owner exactly as a bare one does (CC-CFG-62
   const host = hostname();
   const dead = await tempConfigDir();
   const deadLock = await plantLock(dead, noncedRecord(deadPid(), host), 0);
-  const started = Date.now();
   await writeCredentials(
     'default',
     { accessToken: LONG_TOKEN, authPath: 'ig-login' },
-    { configDir: dead, lockTimeoutMs: 2000 },
+    { configDir: dead, lockTimeoutMs: BELOW_STALE_AGE_MS },
   );
-  assert.ok(Date.now() - started < 1500, 'a dead owner: cleared at once, not after a timeout');
   assert.equal(existsSync(deadLock), false, 'a dead owner: cleared');
 
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
@@ -2882,7 +2883,7 @@ test('a nonced lock record names its owner exactly as a bare one does (CC-CFG-62
   await writeCredentials(
     'default',
     { accessToken: LONG_TOKEN, authPath: 'ig-login' },
-    { configDir: ghost, lockTimeoutMs: 2000 },
+    { configDir: ghost, lockTimeoutMs: BELOW_STALE_AGE_MS },
   );
   assert.equal(existsSync(ghostLock), false, 'this pid with a nonce it does not hold: stale');
 });

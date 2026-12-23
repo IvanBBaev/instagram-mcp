@@ -2483,3 +2483,12 @@ test('account insights say profile_views and website_clicks exist at Meta but ar
   );
   assert.doesNotMatch(metrics, /profile_views[^;]*no longer exist/);
 });
+
+test('account insights say follows_and_unfollows needs 100 followers (CC-INS-43)', () => {
+  // The metric is in the default set, so a small account sees it in
+  // `missingMetrics` on every default call; the description says why.
+  assertMentions(
+    describeOf(toolByName('instagram_get_account_insights').input, 'metrics'),
+    'follows_and_unfollows is not returned for an account with fewer than 100 followers.',
+  );
+});

@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_account_insights` now says Meta does not return
+  `follows_and_unfollows` for an account with fewer than 100 followers
+  (CC-INS-43).
 - `instagram_post_image` now says Instagram crops every carousel image to
   match the first one, 1:1 by default (CC-PUB-73).
 - `instagram_get_account_insights` no longer says `profile_views` has ceased

@@ -86,7 +86,7 @@ Options:
   --app-secret <secret>  Meta app secret   (or env IG_APP_SECRET).
   --redirect-uri <uri>   OAuth redirect URI (default: ${DEFAULT_REDIRECT_URI}).
   --account-id <id>      IG professional-account id (optional).
-  --scopes <csv>         Comma-separated scope override (default: per path).
+  --scopes <list>        Comma- or space-separated scope override (default: per path).
   --hide-fb-login        Path ig only: hide the Facebook option (enable_fb_login=false).
   --help, -h             Show this help.
 

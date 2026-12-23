@@ -236,6 +236,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `login --scopes` takes a space-separated list as well as a comma-separated
+  one, as Meta's `scope` parameter does. A spaced list was read as one scope
+  name, which `--path ig` refused (CC-CFG-93).
 - `instagram_get_account_insights` now says Meta does not return
   `follows_and_unfollows` for an account with fewer than 100 followers
   (CC-INS-43).

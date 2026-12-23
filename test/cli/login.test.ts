@@ -4061,7 +4061,7 @@ test('the help lists every flag with the environment variable or default behind 
   assertHelpStates(help, '--profile <name>       Account profile to write (default: "default").');
   assertHelpStates(
     help,
-    '--scopes <csv>         Comma-separated scope override (default: per path).',
+    '--scopes <list>        Comma- or space-separated scope override (default: per path).',
   );
   assertHelpStates(help, '--account-id <id>      IG professional-account id (optional).');
   assertHelpStates(help, '--help, -h             Show this help.');
@@ -4205,7 +4205,7 @@ test('the option list is one indented block under its own heading, in the order 
     '  --app-secret <secret>  Meta app secret   (or env IG_APP_SECRET).',
     '  --redirect-uri <uri>   OAuth redirect URI (default: http://127.0.0.1:8723/callback).',
     '  --account-id <id>      IG professional-account id (optional).',
-    '  --scopes <csv>         Comma-separated scope override (default: per path).',
+    '  --scopes <list>        Comma- or space-separated scope override (default: per path).',
     '  --hide-fb-login        Path ig only: hide the Facebook option (enable_fb_login=false).',
     '  --help, -h             Show this help.',
   ]);
@@ -4875,6 +4875,54 @@ test('login --path ig refuses a --scopes set without instagram_business_basic (C
   const { deps, out } = mustStopAtParsing();
   await runLogin(['--path', 'fb', ...creds, '--scopes', 'x'], deps);
   assert.ok(!out().includes('instagram_business_basic'), out());
+});
+
+test('login --scopes takes a space-separated list as well as a comma-separated one (CC-CFG-93)', async () => {
+  // Meta documents `scope` as "A comma-separated or URL-encoded space-separated
+  // list", so a list copied from its docs may use either separator. Read as one
+  // name, a spaced list was refused for lacking the scope it plainly contains.
+  const wanted = ['instagram_business_basic', 'instagram_business_manage_insights'];
+  for (const list of [wanted.join(' '), wanted.join(', '), ` ${wanted.join('\n  ')} `]) {
+    const { fetchFn } = igRoutes();
+    const { persist } = fakePersist();
+    const sink = stderrSink();
+    const code = await runLogin(
+      ['--path', 'ig', '--app-id=55500', `--app-secret=${APP_SECRET}`, '--scopes', list],
+      {
+        ...sink.deps,
+        env: {},
+        fetchFn,
+        persist,
+        now: () => 0,
+        captureCode: async () => 'auth-code',
+      },
+    );
+    assert.equal(code, 0, JSON.stringify(list));
+    assert.equal(
+      authorizeUrlFrom(sink.out()).searchParams.get('scope'),
+      wanted.join(','),
+      JSON.stringify(list),
+    );
+  }
+  // The checks on the names see each one: a retired scope is still caught.
+  const { deps, out, steps } = mustStopAtParsing();
+  const code = await runLogin(
+    [
+      '--path',
+      'ig',
+      '--app-id=55500',
+      `--app-secret=${APP_SECRET}`,
+      '--scopes',
+      'instagram_business_basic business_content_publish',
+    ],
+    deps,
+  );
+  assert.equal(code, 2);
+  assert.ok(
+    out().includes('(business_content_publish -> instagram_business_content_publish)'),
+    out(),
+  );
+  assert.deepEqual(steps, []);
 });
 
 test('login --path ig names the replacement for a retired Instagram Login scope (CC-CFG-92)', async () => {

@@ -221,11 +221,9 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): LoginOptions 
       case '--scopes': {
         // A value that names no scope at all (`--scopes=`, `--scopes ,`) is
         // "not given", not "request nothing": `scope=` on the authorize URL
-        // mints a token no tool can use.
-        const list = (clean(value()) ?? '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s !== '');
+        // mints a token no tool can use. Meta takes the list separated by commas
+        // or by spaces, so both separate here too (CC-CFG-93).
+        const list = (clean(value()) ?? '').split(/[\s,]+/).filter((s) => s !== '');
         if (list.length > 0) opts.scopes = list;
         break;
       }

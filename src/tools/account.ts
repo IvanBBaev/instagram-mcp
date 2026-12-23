@@ -267,6 +267,21 @@ const tokenStatusTool = defineTool({
           '(Path B only).',
       ),
     scopes: z.array(z.string()).optional().describe('Granted scopes (Path B only).'),
+    limitedScopes: z
+      .array(
+        z.object({
+          scope: z.string().describe('Scope name.'),
+          targetCount: z.number().describe('How many assets the scope covers.'),
+          targetIds: z
+            .array(z.string())
+            .describe('IDs of those assets; may list fewer than targetCount.'),
+        }),
+      )
+      .optional()
+      .describe(
+        'Granted scopes that cover only the assets (such as Pages) chosen at login, not all of ' +
+          'them. Absent when debug_token reports no such limit (Path B only).',
+      ),
     expiryState: z
       .string()
       .describe("Expiry state: 'unknown' | 'never' | 'valid' | 'expiring_soon' | 'expired'."),
@@ -349,6 +364,7 @@ const tokenStatusTool = defineTool({
         isValid: booleanOrAbsent(info.isValid),
         tokenError: publishTokenError(info.error),
         scopes: scopesOrAbsent(info.scopes),
+        limitedScopes: info.limitedScopes,
         expiryState: expiry.state,
         expiresAt: expiry.expiresAt,
         daysLeft: expiry.daysLeft,

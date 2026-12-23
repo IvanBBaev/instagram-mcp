@@ -199,6 +199,37 @@ test('doctor prints the reason debug_token gives for an invalid token (CC-AUTH-8
   assert.equal(await run(undefined), undefined);
 });
 
+test('doctor names the scopes that cover only chosen assets (CC-AUTH-86)', async () => {
+  const run = async (granular: unknown) => {
+    const { req } = fakeReq(
+      routing({
+        debug: () => ({ data: { is_valid: true, expires_at: 0, granular_scopes: granular } }),
+        account: () => ({ id: '178414', username: 'acme' }),
+      }),
+    );
+    const res = await runDoctor({ req, profile: fbProfile(), settings: baseSettings, nowMs: NOW });
+    assert.equal(res.exitCode, 0);
+    return res.report.split('\n').filter((l) => l.includes('chosen at login'));
+  };
+  const line = (scope: string, rest: string) =>
+    `  INFO  Scope ${scope} covers only the assets chosen at login: ${rest}. Re-run \`login\` to choose others.`;
+
+  assert.deepEqual(
+    await run([
+      { scope: 'instagram_basic', target_ids: ['17', '18'] },
+      { scope: 'pages_show_list', target_ids: ['5', 'x'] },
+      { scope: 'business_management', target_ids: ['x'] },
+      { scope: 'instagram_manage_comments' },
+    ]),
+    [
+      line('instagram_basic', '2 in all, 17, 18'),
+      line('pages_show_list', '2 in all, 5 (not all IDs shown)'),
+      line('business_management', '1 in all (not all IDs shown)'),
+    ],
+  );
+  assert.deepEqual(await run(undefined), []);
+});
+
 test('broken: reachability GET throws auth InstagramError -> failure, exit != 0', async () => {
   const { req } = fakeReq(
     routing({

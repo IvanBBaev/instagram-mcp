@@ -236,6 +236,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_token_status` and `doctor` show when a Path B permission covers
+  only the assets chosen at login. Such a token lists the same scopes as an
+  unrestricted one; `token_status` now adds `limitedScopes` and `doctor` prints
+  a line per limited scope (CC-AUTH-86).
 - `login --scopes` takes a space-separated list as well as a comma-separated
   one, as Meta's `scope` parameter does. A spaced list was read as one scope
   name, which `--path ig` refused (CC-CFG-93).

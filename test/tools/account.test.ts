@@ -824,6 +824,7 @@ test('token_status on fb-login reports unknown expiry when debug_token omits exp
     isValid: true,
     tokenError: undefined,
     scopes: ['instagram_basic'],
+    limitedScopes: undefined,
     expiryState: 'unknown',
     expiresAt: undefined,
     daysLeft: undefined,
@@ -878,6 +879,25 @@ test('token_status says why an invalid token is invalid, and what to do about it
   assert.equal(codeOnly.warning, undefined);
 });
 
+test('token_status publishes the scopes limited to chosen assets (CC-AUTH-86)', async () => {
+  const status = async (granular: unknown) => {
+    const { req } = stubReq(() => ({ data: { is_valid: true, granular_scopes: granular } }));
+    const ctx = makeCtx({
+      req,
+      profile: { authPath: 'fb-login', accessToken: 'placeholder-token' },
+    });
+    return sc(await tool('instagram_token_status').handler({}, ctx));
+  };
+  const limited = await status([
+    { scope: 'instagram_basic', target_ids: ['17'] },
+    { scope: 'pages_show_list' },
+  ]);
+  assert.deepEqual(limited.limitedScopes, [
+    { scope: 'instagram_basic', targetCount: 1, targetIds: ['17'] },
+  ]);
+  assert.equal((await status([{ scope: 'pages_show_list' }])).limitedScopes, undefined);
+});
+
 test('token_status (Path A) reports expiry unknown and makes no network call (CC-AUTH-7)', async () => {
   const { req, calls } = stubReq(() => {
     throw new Error('Path A must not call debug_token');
@@ -890,7 +910,7 @@ test('token_status (Path A) reports expiry unknown and makes no network call (CC
   // Pinned WHOLE, the way the fb-login body already is further up ("token_status
   // on fb-login reports unknown expiry when debug_token omits expires_at"). The
   // two arms of this handler build two DIFFERENT objects -- Path B spreads
-  // `base` and adds eight debug_token fields, Path A spreads `base` and adds two
+  // `base` and adds nine debug_token fields, Path A spreads `base` and adds two
   // -- so a whole pin on one arm says nothing at all about the other, and until
   // now only Path B had one. The reads replaced here (`body.authPath`,
   // `body.expiryState`, `body.isValid`, `body.scopes`, `body.tokenConfigured`,
@@ -1661,6 +1681,26 @@ test('real McpServer: the published contract of instagram_token_status is pinned
               items: { type: 'string' },
               description: 'Granted scopes (Path B only).',
             },
+            limitedScopes: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  scope: { type: 'string', description: 'Scope name.' },
+                  targetCount: { type: 'number', description: 'How many assets the scope covers.' },
+                  targetIds: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'IDs of those assets; may list fewer than targetCount.',
+                  },
+                },
+                required: ['scope', 'targetCount', 'targetIds'],
+                additionalProperties: false,
+              },
+              description:
+                'Granted scopes that cover only the assets (such as Pages) chosen at login, not ' +
+                'all of them. Absent when debug_token reports no such limit (Path B only).',
+            },
             expiryState: {
               type: 'string',
               description:
@@ -1700,7 +1740,7 @@ test('real McpServer: the published contract of instagram_token_status is pinned
             },
           },
           // The six always-answerable fields are required; everything that may
-          // be unknowable (`isValid`, `tokenError`, `scopes`, `expiresAt`, `daysLeft`,
+          // be unknowable (`isValid`, `tokenError`, `scopes`, `limitedScopes`, `expiresAt`, `daysLeft`,
           // `dataAccessExpiresAt`) is optional, and so is `accountId`, which a
           // freshly configured profile has not resolved yet. Requiring any of
           // those would make this diagnostic fail output validation precisely on

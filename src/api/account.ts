@@ -171,6 +171,15 @@ export interface TokenErrorInfo {
   message?: string;
 }
 
+/** A permission granted for chosen assets only, from `granular_scopes`. */
+export interface LimitedScope {
+  scope: string;
+  /** How many assets the permission covers. */
+  targetCount: number;
+  /** Their ids, at most {@link MAX_TARGET_IDS}; may be shorter than the count. */
+  targetIds: string[];
+}
+
 /** Parsed `GET /debug_token` payload (Path B). Fields are optional — Meta may
  * omit them, and `expires_at === 0` means the token never expires. */
 export interface DebugTokenInfo {
@@ -185,6 +194,8 @@ export interface DebugTokenInfo {
   dataAccessExpiresAtSec?: number;
   /** Present only when Meta reported a readable `error` for the token. */
   error?: TokenErrorInfo;
+  /** Present only when Meta reported a permission limited to chosen assets. */
+  limitedScopes?: LimitedScope[];
 }
 
 interface DebugTokenWire {
@@ -197,6 +208,7 @@ interface DebugTokenWire {
     expires_at?: number;
     data_access_expires_at?: number;
     error?: unknown;
+    granular_scopes?: unknown;
   };
 }
 
@@ -216,6 +228,34 @@ function readTokenError(value: unknown): TokenErrorInfo | undefined {
   const message = visibleText(wire.message);
   if (message !== undefined) error.message = message;
   return Object.keys(error).length > 0 ? error : undefined;
+}
+
+/** Most target ids kept per permission; `targetCount` still counts them all. */
+const MAX_TARGET_IDS = 20;
+
+/**
+ * The rows of `granular_scopes` that name targets. "If permission applies to
+ * all, targets will not be shown" (Meta's reference), so a row without any is an
+ * unrestricted grant and is left out, as is a malformed one (CC-AUTH-86).
+ *
+ * Meta types the ids as integers and Instagram ids exceed 2^53, where
+ * `JSON.parse` rounds: a number that is not a safe integer may name another
+ * account, so it is counted but never published.
+ */
+function readLimitedScopes(value: unknown): LimitedScope[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const limited: LimitedScope[] = [];
+  for (const row of value as unknown[]) {
+    if (!isObjectBody(row)) continue;
+    const { scope, target_ids: targets } = row as Record<string, unknown>;
+    if (typeof scope !== 'string' || !Array.isArray(targets) || targets.length === 0) continue;
+    const targetIds = (targets as unknown[])
+      .filter((id) => (typeof id === 'string' ? /^\d{1,32}$/.test(id) : Number.isSafeInteger(id)))
+      .slice(0, MAX_TARGET_IDS)
+      .map(String);
+    limited.push({ scope, targetCount: targets.length, targetIds });
+  }
+  return limited.length > 0 ? limited : undefined;
 }
 
 /**
@@ -248,7 +288,7 @@ export async function debugToken(
   // Equivalent-mutant note: `??` and `||` are indistinguishable here too, and
   // for a stronger reason than at the list edge above. `d` is only ever read
   // through optional property accesses, so ANY falsy-but-not-nullish stand-in a
-  // `||` would substitute yields `undefined` for all eight fields
+  // `||` would substitute yields `undefined` for all nine fields
   // — character-for-character the same summary `{}` produces. That is why the
   // exact set does not have to be enumerated correctly for the conclusion to
   // hold, and the enumeration above it was wrong until 2026-09-23: `JSON.parse`
@@ -265,6 +305,7 @@ export async function debugToken(
     expiresAtSec: d.expires_at,
     dataAccessExpiresAtSec: d.data_access_expires_at,
     error: readTokenError(d.error),
+    limitedScopes: readLimitedScopes(d.granular_scopes),
   };
 }
 

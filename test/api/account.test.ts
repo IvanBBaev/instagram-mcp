@@ -465,6 +465,7 @@ test('debugToken reports every field unknown when the envelope has no data', asy
     expiresAtSec: undefined,
     dataAccessExpiresAtSec: undefined,
     error: undefined,
+    limitedScopes: undefined,
   });
 });
 
@@ -481,6 +482,37 @@ test('debugToken reads the reason an invalid token is invalid, field by field (C
   // Nothing usable reads as absent, and never fails the introspection.
   for (const nothing of [undefined, null, 'x', 7, [], [whole], {}, { message: ' \u200b' }]) {
     assert.equal(await read(nothing), undefined, JSON.stringify(nothing));
+  }
+});
+
+test('debugToken reads the permissions limited to chosen assets (CC-AUTH-86)', async () => {
+  const read = async (granular: unknown): Promise<unknown> => {
+    const { req } = stubReq(() => ({ data: { is_valid: true, granular_scopes: granular } }));
+    return (await debugToken(req, { inputToken: 'placeholder-token' })).limitedScopes;
+  };
+  const row = (targets: unknown): unknown => [{ scope: 'instagram_basic', target_ids: targets }];
+  const limited = (targetCount: number, targetIds: string[]): unknown => [
+    { scope: 'instagram_basic', targetCount, targetIds },
+  ];
+  // A row without targets applies to every asset, so only the other is a limit.
+  assert.deepEqual(
+    await read([
+      { scope: 'pages_show_list' },
+      { scope: 'instagram_basic', target_ids: ['17', 18] },
+    ]),
+    limited(2, ['17', '18']),
+  );
+  // Counted but not published: a number JSON.parse rounded, and text that is no id.
+  assert.deepEqual(
+    await read(row([2 ** 53, 1.5, 'x1', '1x', '', '9'.repeat(33), null, '9'.repeat(32)])),
+    limited(8, ['9'.repeat(32)]),
+  );
+  const many = Array.from({ length: 21 }, (_, i) => String(i));
+  assert.deepEqual(await read(row(many)), limited(21, many.slice(0, 20)));
+  // No limit, or nothing readable, is absent and never fails the introspection.
+  const none = [undefined, null, 'x', {}, [], [null, 'x', 7], [{ scope: 7, target_ids: ['1'] }]];
+  for (const value of [...none, row([]), row(null), row('17')]) {
+    assert.equal(await read(value), undefined, JSON.stringify(value));
   }
 });
 
@@ -541,6 +573,7 @@ test('debugToken parses the { data } envelope on graph.facebook.com', async () =
     expiresAtSec: 1_800_000_000,
     dataAccessExpiresAtSec: 1_790_000_000,
     error: undefined,
+    limitedScopes: undefined,
   });
 });
 
@@ -578,6 +611,7 @@ test('debugToken passes falsy-but-present introspection fields through as themse
     expiresAtSec: 0,
     dataAccessExpiresAtSec: 0,
     error: undefined,
+    limitedScopes: undefined,
   });
   // And the zero is the one `summarizeTokenExpiry` recognises, end to end.
   assert.deepEqual(

@@ -677,6 +677,16 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       } else {
         item('info', 'Granted scopes: (none reported by debug_token)');
       }
+      // INFO, not WARN: choosing assets at login is a legitimate setup. It is
+      // printed because the scope list above looks complete either way
+      // (CC-AUTH-86).
+      for (const { scope, targetCount, targetIds } of info.limitedScopes ?? []) {
+        const more = targetIds.length < targetCount ? ' (not all IDs shown)' : '';
+        item(
+          'info',
+          `Scope ${quoteIdentifier(scope)} covers only the assets chosen at login: ${targetCount} in all${targetIds.length > 0 ? `, ${targetIds.join(', ')}` : ''}${more}. Re-run \`login\` to choose others.`,
+        );
+      }
       renderExpiry(info.expiresAtSec);
       // The data-access window expires independently of the token (CC-AUTH-12),
       // and doctor used to say nothing about it: a valid token with a closed

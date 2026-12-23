@@ -342,13 +342,13 @@ export interface RefreshParams {
  * Meta: long-lived tokens are "valid for 60 days", and "Refreshed tokens are
  * valid for 60 days from the date at which they are refreshed."
  */
-export const IG_LONG_LIVED_LIFETIME_SEC = 60 * 86_400;
+export const PATH_A_TOKEN_LIFETIME_SEC = 60 * 86_400;
 
 /**
  * The youngest long-lived Instagram User token `refresh_access_token` accepts.
  * Meta: the token must be "at least 24 hours old but has not expired".
  */
-export const IG_MIN_REFRESH_AGE_SEC = 86_400;
+export const PATH_A_MIN_REFRESH_AGE_SEC = 86_400;
 
 /** Inputs for {@link assertRefreshable}. */
 export interface RefreshableParams {
@@ -391,7 +391,7 @@ export function assertRefreshable(params: RefreshableParams): void {
     );
   }
   if (authPath !== 'ig-login') return;
-  const earliestSec = expiresAtSec - IG_LONG_LIVED_LIFETIME_SEC + IG_MIN_REFRESH_AGE_SEC;
+  const earliestSec = expiresAtSec - PATH_A_TOKEN_LIFETIME_SEC + PATH_A_MIN_REFRESH_AGE_SEC;
   if (earliestSec * 1000 > nowMs) {
     throw new InstagramError(
       `Refresh refused before any request: the recorded expiry (${expiresAt}) shows this ` +

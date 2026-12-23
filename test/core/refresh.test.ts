@@ -17,8 +17,8 @@ import { InstagramError, type AuthPath } from '../../src/core/types.js';
 import {
   assertRefreshable,
   createTokenExchange,
-  IG_LONG_LIVED_LIFETIME_SEC,
-  IG_MIN_REFRESH_AGE_SEC,
+  PATH_A_TOKEN_LIFETIME_SEC,
+  PATH_A_MIN_REFRESH_AGE_SEC,
   refreshToken,
   type TokenExchangeFn,
   type TokenExchangeRequest,
@@ -2030,9 +2030,9 @@ test('refresh refuses an ig-login token recorded as less than 24 hours old (CC-A
   // Meta: the token must be "at least 24 hours old but has not expired", and a
   // fresh long-lived token lives 60 days. A record 60 days ahead is a token
   // minted just now; refreshable from 24 hours after issue.
-  assert.equal(IG_LONG_LIVED_LIFETIME_SEC, 5_184_000);
-  assert.equal(IG_MIN_REFRESH_AGE_SEC, 86_400);
-  const minted = NOW_SEC + IG_LONG_LIVED_LIFETIME_SEC;
+  assert.equal(PATH_A_TOKEN_LIFETIME_SEC, 5_184_000);
+  assert.equal(PATH_A_MIN_REFRESH_AGE_SEC, 86_400);
+  const minted = NOW_SEC + PATH_A_TOKEN_LIFETIME_SEC;
   assert.equal(
     refreshRefusal({ authPath: 'ig-login', expiresAtSec: minted, nowMs: NOW_MS }),
     'Refresh refused before any request: the recorded expiry (2024-01-13T22:13:20.000Z) shows ' +
@@ -2041,7 +2041,7 @@ test('refresh refuses an ig-login token recorded as less than 24 hours old (CC-A
       '2023-11-15T22:13:20.000Z.',
   );
   // One second short of a day old is still refused; exactly a day old is not.
-  const dayOld = NOW_SEC + IG_LONG_LIVED_LIFETIME_SEC - IG_MIN_REFRESH_AGE_SEC;
+  const dayOld = NOW_SEC + PATH_A_TOKEN_LIFETIME_SEC - PATH_A_MIN_REFRESH_AGE_SEC;
   assert.notEqual(
     refreshRefusal({ authPath: 'ig-login', expiresAtSec: dayOld + 1, nowMs: NOW_MS }),
     undefined,

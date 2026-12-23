@@ -4564,14 +4564,22 @@ test('a login exchange timeout rejects with a typed upstream InstagramError, cau
     });
     return Promise.resolve(new Response(stream, { status: 200 }));
   }) as typeof fetch;
-  for (const [name, attempt] of fourExchanges(stalledBody, 5)) {
-    await assert.rejects(attempt(), (err: unknown) => {
-      assert.ok(isInstagramError(err), `${name}: typed, not a raw DOMException`);
-      assert.equal(err.kind, 'upstream');
-      assert.equal(err.message, 'The operation was aborted due to timeout');
-      assert.equal((err.cause as Error).name, 'TimeoutError');
-      return true;
-    });
+  // `AbortSignal.timeout` uses an unref'd timer and this fake holds no socket, so
+  // nothing else keeps the event loop alive: without this timer Node 22 cancels
+  // the pending test, and every test after it, before the signal fires.
+  const keepAlive = setInterval(() => {}, 1_000);
+  try {
+    for (const [name, attempt] of fourExchanges(stalledBody, 5)) {
+      await assert.rejects(attempt(), (err: unknown) => {
+        assert.ok(isInstagramError(err), `${name}: typed, not a raw DOMException`);
+        assert.equal(err.kind, 'upstream');
+        assert.equal(err.message, 'The operation was aborted due to timeout');
+        assert.equal((err.cause as Error).name, 'TimeoutError');
+        return true;
+      });
+    }
+  } finally {
+    clearInterval(keepAlive);
   }
 });
 

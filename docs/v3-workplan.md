@@ -7,8 +7,8 @@
 > S < half a day, M ≈ 1–2 days, L ≈ 3+ days, per task, for one agent.
 >
 > This is a plan for the analysis's recommendation (theme A), not a plan of
-> record. Tasks marked **COND** or **BLOCKED** wait for an owner decision
-> (v3-analysis §9) or a live probe. Nothing breaking merges before `2.0.0` is
+> record. Tasks marked **COND** or **BLOCKED** wait for a condition
+> set in v3-analysis §9 or for a live probe. Nothing breaking merges before `2.0.0` is
 > published (gate G3 below).
 
 ## 1. Working agreement
@@ -188,7 +188,7 @@ where they would land, so the order is known in advance.
 | Item | Condition | Would own | Must come after |
 |---|---|---|---|
 | Messaging pull-only reads | Messaging probe 1 answers NO; messaging.md §7 holds (§9.4) | new `src/api/messaging.ts`, new `src/tools/messaging.ts`, `docs/security.md` §5 | V3-H1 |
-| Local scheduling queue and `publish-due` | Owner decision §9.3 | new `src/cli/publish-due.ts`, `src/mcp/write-mode.ts` | V3-H2, V3-S2 |
+| Local scheduling queue and `publish-due` | V3-H2 and V3-S2 done; the conditions in §9.3 (decided 2026-12-24) | new `src/cli/publish-due.ts`, `src/mcp/write-mode.ts` | V3-H2, V3-S2 |
 | Collaborators, branded content on publish | Live probe of the Path A/B contradiction | `src/tools/publishing-*.ts`, `src/api/publishing.ts` | V3-H2 |
 | Collaborative media list | Operator ask | `src/api/media.ts`, `src/tools/media.ts` | — |
 | Resumable upload | Path C landed, upload helper gap confirmed | `src/api/publishing.ts`, `src/core/host.ts` (new host) | V3-P3, V3-H2 |

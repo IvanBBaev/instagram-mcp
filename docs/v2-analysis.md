@@ -4,7 +4,7 @@
 > when `0.8.0` was on npm and `1.0.0` was blocked only on live credentials and
 > owner go-aheads (see [roadmap.md](roadmap.md)). This document is a
 > **recommendation**, not a plan of record. Nothing here is scheduled until the
-> owner answers §8 and the items are moved into the roadmap.
+> items are moved into the roadmap. The questions in §8 are answered.
 >
 > Four inputs fed it: a codebase/debt review, a Meta Instagram Platform
 > changelog review, an MCP-specification and competitor review, and a
@@ -115,7 +115,7 @@ Effort: S < ½ day, M ≈ 1–2 days, L ≥ 3 days.
 | Candidate | Effort | Verdict | Notes |
 |---|---|---|---|
 | **Operator-storage upload helper** (S3-compatible, presigned URL) | M | **GO — headline** | Off by default and operator-configured. It needs a **separate** storage-host allowlist, and the server never fetches remote URLs. Reading local files brings path-traversal hardening and a new secret class (storage credentials). It can be built and unit-tested offline. Meta's ingestion of the presigned URL still needs a live check. |
-| M6 Messaging | L | DEFER | messaging.md §7 conditions 1–3 need live calls. Probe 1 (do sends need a webhook subscription?) goes first, because a YES ends M6 for good. In 2.0, decide conditions 5 (Path A only) and 6 (staged delivery), and build the `IG_ALLOW_MESSAGING` gate and the `IG_WRITE_MODE=apply` exemption dark. |
+| M6 Messaging | L | DEFER | messaging.md §7 conditions 1–3 need live calls. Probe 1 (do sends need a webhook subscription?) goes first, because a YES ends M6 for good. In 2.0, decide conditions 5 (Path A only) and 6 (staged delivery), and build the `IG_ALLOW_MESSAGING` gate and the `IG_WRITE_MODE=apply` exemption dark. **Decided 2026-12-24** (§8 q5): both conditions accepted, no dark gate before probe 1. |
 | Webhook receiver | L | NO-GO | It needs an inbound public endpoint, which conflicts with loopback-only and with "never spin up tunnels". It would only fit as a separate hosted process. |
 | Hosted multi-tenant remote server (OAuth 2.1, Connectors Directory) | L+ | NO-GO for 2.0 | It needs a per-tenant secret store, server-side refresh, per-tenant journal and rate limits, a public TLS bind and an ops burden. The architecture review excluded it explicitly. Competitors (Composio, Pipeboard, Meta's own Ads MCP) are hosted, so revisit it as a separate product decision, not a version item. |
 | Product tagging / shopping | M | NO-GO | Meta is sunsetting commerce surfaces (Commerce/Checkout sunset in v26), and it needs catalog eligibility. |
@@ -134,12 +134,12 @@ over becomes the single 2.0 "tightening" batch below, so 1.x stays additive.
 |---|---|---|
 | Env-var naming | `IG_PORT` next to `IG_HTTP_HOST`/`IG_HTTP_TOKEN`. `IG_AUTH_MODE` and `IG_AUTH_PATH` are aliases, and the code treats `AUTH_PATH` as canonical. | 1.x accepts `IG_HTTP_PORT` and warns on the old name. 2.0 removes `IG_PORT` and one of the auth spellings. **1.x part done 2026-10-28** (`IG_HTTP_PORT` canonical, `IG_PORT` warns, CC-CFG-85). |
 | Profile names | Names with `-` are accepted, but a shell `export` refuses them | Restrict to `[A-Z0-9_]`. 1.x warns first. **1.x part done 2026-10-28** (startup warning naming each such profile, CC-CFG-86). |
-| Insights `since`/`until` | Only the 90-day retention is enforced | Add the 30-day window cap. |
-| Discovery hashtag limit, reel `thumbOffset` max, duplicate `userTags` / carousel children | Accepted | Refuse before the call. |
-| `limit` versus `IG_MAX_ITEMS` cursor | The cursor semantics differ when the cap applies | Pick one meaning and document it. |
-| Deprecated insights metrics in input enums | Still accepted, where they remain in the enums | Remove them (§4.1). As of 2026-10-28 the metric enums hold none; the demographics timeframes `last_14_days`, `last_30_days`, `last_90_days` and `prev_month` remain (owner decision, §8 q3). |
-| Package membership | Moving a tool between packages changes what a profile exposes (precedent: the comment toggle moved from `media` to `comments`) | Have stability.md §1 classify this as major **in 1.0**, so 2.0 can carry any re-grouping, for example a new `engagement` package. |
-| Absurd `Retry-After` | Fails fast with a wait estimate | Owner choice: keep it, or back off with a cap. Changing it alters behaviour on a documented error path. |
+| Insights `since`/`until` | Only the 90-day retention is enforced | ~~Add the 30-day window cap.~~ **Dropped 2026-12-24:** Meta's reference states no general 30-day window, so a cap would refuse calls Meta serves. |
+| Discovery hashtag limit, reel `thumbOffset` max, duplicate `userTags` / carousel children | The hashtag `limit` is bounded at 1–50; the rest are accepted | **Settled 2026-12-24:** the hashtag limit is done. The rest stay accepted: Meta's `/media` reference states no maximum for `thumb_offset` and no rule against duplicates, so Meta stays the judge. Reopen on a live refusal. |
+| `limit` versus `IG_MAX_ITEMS` cursor | The cursor semantics differ when the cap applies | **Settled:** one meaning since CC-DATA-47. `limit` sizes a page and `IG_MAX_ITEMS` caps the result. `after` is returned only when it resumes without a gap; a cap that cuts a page short returns `truncated: true` and a `note` instead ([operations.md](operations.md) §4). |
+| Deprecated insights metrics in input enums | Still accepted, where they remain in the enums | Remove them (§4.1). As of 2026-10-28 the metric enums hold none; the demographics timeframes `last_14_days`, `last_30_days`, `last_90_days` and `prev_month` remain. **Kept 2026-12-24:** Meta still lists them for `follower_demographics`, and the pairs it does not serve are refused before the call (CC-INS-32). |
+| Package membership | Moving a tool between packages changes what a profile exposes (precedent: the comment toggle moved from `media` to `comments`) | Have stability.md §1 classify this as major **in 1.0**, so 2.0 can carry any re-grouping, for example a new `engagement` package. **Decided 2026-10-31** ([stability.md](stability.md) §4). |
+| Absurd `Retry-After` | Fails fast with a wait estimate | **Kept 2026-12-24** (§8 q8). |
 
 Also bind in 1.0 (stability.md §4 open questions): the `IG_*` names as they
 are, the CLI commands, flags and exit codes 0/1/2, and the rule that a Graph
@@ -178,22 +178,43 @@ the 100 % coverage net and the mutants still describe today's behaviour.
    stability.md §1 updated for every surface change, and the CHANGELOG
    breaking section complete.
 
-## 8. Owner decisions needed
+## 8. Owner decisions
+
+The owner asked for the open questions to be analysed and the conclusions
+adopted. Each answer below dated 2026-12-24 is such a conclusion; the owner can
+overturn any of them.
 
 1. Is the theme in §1 right: platform and protocol catch-up plus the upload
    helper?
+   **Decided 2026-12-24:** yes. The public-URL requirement is still the largest
+   gap, and the platform items are additive.
 2. Which storage providers does the upload helper support? The recommendation
    is any S3-compatible endpoint via presigned PUT, with nothing provider-specific.
+   **Decided 2026-12-24:** as recommended. One protocol covers the common
+   providers and adds one class of secret instead of one per vendor.
 3. Should every narrowing item in §5 be decided before 1.0, so it ships with
    the `userTags` change?
+   **Decided 2026-12-24:** yes, and every row is now settled in §5. None adds a
+   new refusal to 1.0. The 2.0 batch keeps only the removals 1.x already warns
+   about: `IG_PORT`, one auth spelling and profile names outside `[A-Z0-9_]`.
 4. Bind the env names, CLI surface and exit codes in 1.0, and classify Graph
    version moves and package-membership moves (stability.md §4)?
+   **Decided 2026-10-31:** yes.
 5. Messaging conditions 5 (Path A only) and 6 (staged delivery): yes or no?
+   **Decided 2026-12-24:** yes to both. No gate code is built ahead of probe 1,
+   because a YES there closes M6 and would leave dead code behind. The DEFER
+   verdict in [messaging.md](messaging.md) §7 stands.
 6. MCP Apps preview: is it worth an L-size item now, or does it wait for client
    support?
+   **Decided 2026-12-24:** wait. The preview must stay complete as text either
+   way, so waiting costs no safety.
 7. Hosted remote mode: confirm it is out of 2.0. It is a separate product
    decision.
+   **Decided 2026-12-24:** out of 2.0.
 8. `Retry-After`: keep fail-fast, or back off?
+   **Decided 2026-12-24:** keep. A wait of up to 60 s is already slept out and
+   retried; a longer one would hold the MCP call open for minutes or hours
+   (CC-RATE-3).
 
 ## 9. Proposed phasing (after 1.0.0)
 

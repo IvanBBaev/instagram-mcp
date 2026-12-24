@@ -5,9 +5,8 @@
 > owner go-aheads, and 2.0 was being built on `main` from
 > [v2-analysis.md](v2-analysis.md). This document is a **recommendation**, not
 > a plan of record. It assumes 2.0 ships roughly as v2-analysis §4 and §9
-> describe. Nothing here is scheduled until the owner answers §9 here (and §8
-> of v2-analysis, which is still open) and the items are moved into the
-> roadmap.
+> describe. Nothing here is scheduled until the items are moved into the
+> roadmap. The questions in §9 here and in §8 of v2-analysis are answered.
 >
 > Four inputs fed it: a Meta Instagram Platform review (what changed after
 > 2026-10-24 and what is announced for 2027–2028), an MCP-specification,
@@ -221,20 +220,40 @@ pages and directories `[verify]`.
 5. The usual gate: `npm run check` green on Node 24 and 26, manifest snapshot
    reviewed, stability.md §1 updated, CHANGELOG breaking section complete.
 
-## 9. Owner decisions needed
+## 9. Owner decisions
+
+The owner asked for the open questions to be analysed and the conclusions
+adopted. Each answer below dated 2026-12-24 is such a conclusion; the owner can
+overturn any of them.
 
 1. Theme A or B (§7)? If B, is it a separate repo?
+   **Decided 2026-12-24:** A. B breaks the loopback and single-operator
+   invariants, so if it is ever built it is a separate repo on top of `core/`.
 2. Path C as the 3.0 headline? Should A and B warn as legacy in 3.x?
+   **Decided 2026-12-24:** yes to the headline, once its `[verify]` points in
+   §4.1 have run against a live app. A and B get no legacy warning until Meta
+   announces an end date; a warning without one asks operators to migrate for
+   nothing.
 3. Scheduling: does confirmation at enqueue time count as the D3 human
    confirmation?
+   **Decided 2026-12-24:** yes, for publishing only and under conditions. The
+   confirmation covers one post: exact payload, account and time. The job is
+   single-use, expires, and is refused if anything in it changed. The write
+   gates are re-checked when it runs. A client that cannot show the prompt
+   cannot enqueue, and deletes can never be queued.
 4. Messaging: run probe 1 before 3.0 planning, so the COND rows can be
    settled?
+   **Decided 2026-12-24:** yes. It needs a live token.
 5. Node floor `>=24` in 3.0 (forced by 2027-04-30)?
+   **Decided 2026-12-24:** yes. The floor moves in 3.0 and not earlier, because
+   raising it is breaking for operators.
 6. The corner-case catalogue freeze (§6): archive closed rows and drop the
    exact citation count?
    **Decided 2026-11-07:** yes to dropping the counts and tallies; closed rows
    stay in place rather than moving to an archive (CC-PROC-221, V3-00).
 7. Threads: a sibling `threads-mcp`, or out of scope?
+   **Decided 2026-12-24:** out of scope for this package. A sibling is a separate
+   product decision, and nothing here waits for it.
 
 ## 10. Proposed phasing (after 2.0.0)
 

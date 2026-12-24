@@ -120,7 +120,9 @@ but v1 clients are still in the field) (CC-DATA-61).
   `fetchAll: true`). A read returns `truncated: true` whenever more remained —
   which is the usual outcome of hitting the cap, but not a synonym for it: filling
   the cap exactly on a final page is a complete read, and stopping early on a
-  cursor that cannot be replayed is a truncated one that was never capped. When a
+  cursor that cannot be replayed is a truncated one that was never capped. `after`
+  is returned only when resuming from it skips nothing: a cap that cuts a page short
+  returns no cursor, because Instagram's cursors address whole pages (CC-DATA-47). When a
   listing stops for a reason the cursor alone does not explain, it carries an
   optional `note` saying so.
 - **Never follow `paging.next` URLs blindly** — re-build requests from cursors so the

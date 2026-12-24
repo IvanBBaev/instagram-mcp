@@ -347,10 +347,12 @@ All of these, in order — any one unmet keeps the package closed:
 4. **D3 elicitation shipped and proven**, with messaging exempt from standing
    `IG_WRITE_MODE=apply` consent.
 5. **Path decided as A-only** (§2) and the weaker-credential-binding consequence
-   written into the operator docs.
+   written into the operator docs. *Path A-only decided 2026-12-24; the operator
+   docs follow with the package.*
 6. **Staged delivery accepted:** read-only conversation tools ship first, dark,
    behind their own flag, with `security.md` §5's third-party-data claim rewritten
    honestly; send tools are a *separate* review after reads have run live.
+   *Accepted 2026-12-24.*
 
 ### If the verdict is revisited
 

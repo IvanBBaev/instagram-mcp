@@ -72,7 +72,9 @@ const CHILD_FIELDS = 'id,media_type,media_url,thumbnail_url,timestamp';
 const MEDIA_DETAIL_FIELDS = `${MEDIA_FIELDS},children{${CHILD_FIELDS}}`;
 
 /** Requested on top of MEDIA_FIELDS on the fb-login path only, as src/api/media.ts does. */
-const FB_LOGIN_MEDIA_FIELDS = 'reposts_count,saved_count,shares_count,media_audio_type';
+const FB_LOGIN_MEDIA_FIELDS =
+  'reposts_count,saved_count,shares_count,total_like_count,total_comments_count,' +
+  'total_views_count,media_audio_type';
 
 /** The media field set the server sends for one auth path. */
 const mediaFieldsFor = (authPath) =>

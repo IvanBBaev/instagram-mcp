@@ -70,15 +70,20 @@ const MEDIA_DETAIL_FIELDS = `${MEDIA_FIELDS},children{${CHILD_FIELDS}}`;
  * Meta documents these on the Path B IG Media node (docs/v2-analysis.md §4.1),
  * not on graph.instagram.com. A field Graph does not know fails the WHOLE read
  * with an error, not just that field, so sending them on Path A would trade a
- * working listing for four optional numbers. They are therefore requested by
+ * working listing for a few optional fields. They are therefore requested by
  * auth path ({@link mediaFieldsFor}) rather than unconditionally. Both halves
- * are *[verify]*: that Path B serves all four on `/media`, `/stories` and
+ * are *[verify]*: that Path B serves every one on `/media`, `/stories` and
  * `/{media-id}`, and that Path A really refuses them.
+ * The `total_*` counts are the ones that take in promoted copies of the media,
+ * which `like_count` and `comments_count` leave out (CC-DATA-158).
  */
 const FB_LOGIN_MEDIA_FIELDS = [
   'reposts_count',
   'saved_count',
   'shares_count',
+  'total_like_count',
+  'total_comments_count',
+  'total_views_count',
   'media_audio_type',
 ].join(',');
 
@@ -126,10 +131,15 @@ export interface MediaItem {
   timestamp?: string;
   like_count?: number;
   comments_count?: number;
-  /** Path B only (`fb-login`), like the three fields below; see {@link FB_LOGIN_MEDIA_FIELDS}. */
+  /** Path B only (`fb-login`), like every field below; see {@link FB_LOGIN_MEDIA_FIELDS}. */
   reposts_count?: number;
   saved_count?: number;
   shares_count?: number;
+  /** Likes and comments across every surface, promoted copies included (CC-DATA-158). */
+  total_like_count?: number;
+  total_comments_count?: number;
+  /** Video only: views across every surface, promoted copies and replays included. */
+  total_views_count?: number;
   /** Open Meta vocabulary (CC-DATA-6), kept a plain string. */
   media_audio_type?: string;
 }

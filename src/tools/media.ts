@@ -57,12 +57,15 @@ const mediaFieldsShape = {
   timestamp: z.string().optional(),
   like_count: z.number().optional(),
   comments_count: z.number().optional(),
-  // Path B (`fb-login`) only: `api/media` requests these four on that path
+  // Path B (`fb-login`) only: `api/media` requests these on that path
   // alone, so on Path A they are simply absent. Counts are whole and never
   // negative; `media_audio_type` is open Meta vocabulary (CC-DATA-6).
   reposts_count: z.number().int().nonnegative().optional(),
   saved_count: z.number().int().nonnegative().optional(),
   shares_count: z.number().int().nonnegative().optional(),
+  total_like_count: z.number().int().nonnegative().optional(),
+  total_comments_count: z.number().int().nonnegative().optional(),
+  total_views_count: z.number().int().nonnegative().optional(),
   media_audio_type: z.string().optional(),
 } as const;
 
@@ -126,7 +129,14 @@ function typedField(rec: Record<string, unknown>, key: string, type: 'string' | 
 }
 
 /** The Path B counters (`mediaFieldsShape`), each a whole, non-negative number. */
-const FB_LOGIN_COUNT_FIELDS = ['reposts_count', 'saved_count', 'shares_count'] as const;
+const FB_LOGIN_COUNT_FIELDS = [
+  'reposts_count',
+  'saved_count',
+  'shares_count',
+  'total_like_count',
+  'total_comments_count',
+  'total_views_count',
+] as const;
 
 /**
  * Keep a counter only when it is a whole, non-negative, exactly representable
@@ -305,20 +315,23 @@ function childrenFallbackNote(kind: string): string {
 /** The Path-B-only fields, in the words every media tool description uses. */
 const FB_LOGIN_FIELDS_NOTE =
   'On a Facebook Login (fb-login) profile the media also carries reposts_count, saved_count, ' +
-  'shares_count and media_audio_type when Instagram discloses them; an Instagram Login ' +
-  '(ig-login) profile never requests them.';
+  'shares_count, total_like_count, total_comments_count, total_views_count and media_audio_type ' +
+  'when Instagram discloses them; an Instagram Login (ig-login) profile never requests them.';
 
 /**
  * Meta's IG Media reference scopes the Path B fields: `reposts_count`,
  * `saved_count` and `shares_count` are "Available for FEED and REELS media",
  * `saved_count` is "Only accessible by the media owner or an accepted
  * collaborator", and `media_audio_type` is "Returned only for video media such
- * as Reels" (CC-DATA-154).
+ * as Reels" (CC-DATA-154). The `total_*` counts run "across all surfaces",
+ * promoted and boosted media included, and `total_views_count` is "Only
+ * available for video media" (CC-DATA-158).
  */
 const FB_LOGIN_FIELDS_SCOPE_NOTE =
-  ' Meta serves the three counts only on feed posts and reels, never on a story, and saved_count ' +
-  "only to the media's owner or an accepted collaborator; media_audio_type is returned only " +
-  'for video.';
+  ' Meta serves reposts_count, saved_count and shares_count only on feed posts and reels, never ' +
+  "on a story, and saved_count only to the media's owner or an accepted collaborator. " +
+  'total_like_count, total_comments_count and total_views_count count every surface, promoted ' +
+  'copies of the post included; total_views_count and media_audio_type are returned only for video.';
 
 /**
  * Meta's IG Media reference: a caption excludes the `@` symbol "unless the app

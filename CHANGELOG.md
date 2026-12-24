@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_discover_business` returns `view_count` on another account's reels:
   paid and organic views, plus Facebook views for a crossposted reel
   (CC-DATA-157). Meta gives it for reels only.
+- `instagram_list_media`, `instagram_list_stories` and `instagram_get_media`
+  return `total_like_count`, `total_comments_count` and `total_views_count` on
+  an `fb-login` profile: the counts across every surface, promoted copies of
+  the post included (CC-DATA-158). `total_views_count` is for video only.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

@@ -106,6 +106,9 @@ function hostileRecord(): Record<string, unknown> {
     reposts_count: 1,
     saved_count: 1,
     shares_count: 1,
+    total_like_count: 1,
+    total_comments_count: 1,
+    total_views_count: 1,
     media_audio_type: HOSTILE,
     hidden: false,
     // Insights metric rows.

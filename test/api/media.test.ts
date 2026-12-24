@@ -2002,7 +2002,7 @@ test('a single page that advances past the cursor it was sent is left alone (CC-
 // --- Path B media fields (docs/v2-analysis.md §4.1) -------------------------
 
 /** What `fb-login` adds to the media field set, duplicated as above. */
-const EXPECTED_FB_LOGIN_MEDIA_FIELDS = `${EXPECTED_MEDIA_FIELDS},reposts_count,saved_count,shares_count,media_audio_type`;
+const EXPECTED_FB_LOGIN_MEDIA_FIELDS = `${EXPECTED_MEDIA_FIELDS},reposts_count,saved_count,shares_count,total_like_count,total_comments_count,total_views_count,media_audio_type`;
 
 test('the media reads ask for the Path B fields on fb-login and only there', async () => {
   // A field graph.instagram.com does not know fails the WHOLE read, so Path A —

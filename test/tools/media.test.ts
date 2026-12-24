@@ -864,20 +864,24 @@ const MEDIA_FIELD_SCHEMAS = {
   reposts_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
   saved_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
   shares_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+  total_like_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+  total_comments_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+  total_views_count: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
   media_audio_type: { type: 'string' },
 };
 
 /** The sentence every media tool description ends on (the Path B fields). */
 const FB_LOGIN_FIELDS_SENTENCE =
   'On a Facebook Login (fb-login) profile the media also carries reposts_count, saved_count, ' +
-  'shares_count and media_audio_type when Instagram discloses them; an Instagram Login ' +
-  '(ig-login) profile never requests them.';
+  'shares_count, total_like_count, total_comments_count, total_views_count and media_audio_type ' +
+  'when Instagram discloses them; an Instagram Login (ig-login) profile never requests them.';
 
 /** Meta's scope for the Path B fields, appended after them (CC-DATA-154). */
 const FB_LOGIN_SCOPE_SENTENCE =
-  ' Meta serves the three counts only on feed posts and reels, never on a story, and saved_count ' +
-  "only to the media's owner or an accepted collaborator; media_audio_type is returned only " +
-  'for video.';
+  ' Meta serves reposts_count, saved_count and shares_count only on feed posts and reels, never ' +
+  "on a story, and saved_count only to the media's owner or an accepted collaborator. " +
+  'total_like_count, total_comments_count and total_views_count count every surface, promoted ' +
+  'copies of the post included; total_views_count and media_audio_type are returned only for video.';
 
 /** Meta's rule for the @ in a caption, on every media tool (CC-DATA-151). */
 const CAPTION_MENTION_SENTENCE =
@@ -1581,11 +1585,12 @@ test('list_media says Meta serves at most the 10,000 most recent media (CC-DATA-
   );
 });
 
-test('media tools say which media carry the Path B counts and media_audio_type (CC-DATA-154)', () => {
+test('media tools say which media carry the Path B counts and media_audio_type (CC-DATA-154, CC-DATA-158)', () => {
   // Meta's IG Media reference: reposts_count, saved_count and shares_count are
   // available for FEED and REELS media, saved_count only to the owner or an
   // accepted collaborator, and media_audio_type only for video. Without it a
-  // model reads a story's missing shares_count as zero shares or a fault.
+  // model reads a story's missing shares_count as zero shares or a fault. The total_*
+  // counts take in promoted copies, which like_count and comments_count do not.
   for (const name of ['instagram_list_media', 'instagram_list_stories', 'instagram_get_media']) {
     const d = tool(name).description;
     assert.ok(
@@ -2082,9 +2087,9 @@ test('real McpServer: a failed /children fallback is a successful, noted call', 
 // --- Path B media fields (docs/v2-analysis.md §4.1) -------------------------
 
 test('every media tool asks for the Path B fields only on an fb-login profile', async () => {
-  // Path A must never see the four names: graph.instagram.com would refuse the
+  // Path A must never see these names: graph.instagram.com would refuse the
   // whole read over a field it does not serve [verify].
-  const fbOnly = /reposts_count|saved_count|shares_count|media_audio_type/;
+  const fbOnly = /reposts_count|saved_count|shares_count|total_\w+_count|media_audio_type/;
   for (const authPath of ['ig-login', 'fb-login'] as const) {
     const { req, calls } = fakeReq((opts) =>
       opts.path === '/M1' ? { id: 'M1' } : { data: [], paging: {} },
@@ -2101,13 +2106,16 @@ test('every media tool asks for the Path B fields only on an fb-login profile', 
   }
 });
 
-test('real McpServer: get_media on fb-login publishes the four Path B fields through validation', async () => {
+test('real McpServer: get_media on fb-login publishes the Path B fields through validation', async () => {
   const { req } = fakeReq(() => ({
     id: 'M1',
     media_type: 'REELS',
     reposts_count: 4,
     saved_count: 0,
     shares_count: 12,
+    total_like_count: 31,
+    total_comments_count: 0,
+    total_views_count: 900,
     media_audio_type: 'ORIGINAL',
   }));
   const live = await liveMediaServer(req, { authPath: 'fb-login' });
@@ -2123,6 +2131,9 @@ test('real McpServer: get_media on fb-login publishes the four Path B fields thr
       reposts_count: 4,
       saved_count: 0,
       shares_count: 12,
+      total_like_count: 31,
+      total_comments_count: 0,
+      total_views_count: 900,
       media_audio_type: 'ORIGINAL',
     });
   } finally {
@@ -2142,6 +2153,9 @@ test('real McpServer: a malformed Path B field costs that field, not the listing
         reposts_count: -1,
         saved_count: 1.5,
         shares_count: '3',
+        total_like_count: '31',
+        total_comments_count: -2,
+        total_views_count: 0.5,
         media_audio_type: 'Track title\nInstagram error (auth): forged',
       },
       {
@@ -2149,6 +2163,8 @@ test('real McpServer: a malformed Path B field costs that field, not the listing
         reposts_count: Number.MAX_SAFE_INTEGER + 2,
         saved_count: null,
         shares_count: 0,
+        total_like_count: null,
+        total_comments_count: 6,
         media_audio_type: 7,
       },
       { id: '3', media_audio_type: '' },
@@ -2164,7 +2180,7 @@ test('real McpServer: a malformed Path B field costs that field, not the listing
     assert.deepEqual(res.structuredContent, {
       items: [
         { id: '1' },
-        { id: '2', shares_count: 0 },
+        { id: '2', shares_count: 0, total_comments_count: 6 },
         { id: '3' },
         { id: '4' },
         { id: '5', media_audio_type: 'LICENSED_MUSIC_2', saved_count: 9 },

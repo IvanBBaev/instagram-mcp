@@ -261,6 +261,7 @@ export const DEFAULT_FIELD_POLICY: Readonly<Record<string, FieldRule>> = Object.
   period: 'keep',
   like_count: 'keep',
   comments_count: 'keep',
+  view_count: 'keep',
   reposts_count: 'keep',
   saved_count: 'keep',
   shares_count: 'keep',

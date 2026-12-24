@@ -185,7 +185,9 @@ const hashtagMediaOutput = z
   })
   .passthrough();
 
-const businessMediaOutput = hashtagMediaOutput;
+// `view_count` is documented for Business Discovery only, so the hashtag schema
+// does not promise it (CC-DATA-157).
+const businessMediaOutput = hashtagMediaOutput.extend({ view_count: z.number().optional() });
 
 // No `.passthrough()` here, deliberately, unlike every schema above. This one is
 // a TOP-LEVEL tool output: `instagram_discover_business` declares
@@ -313,10 +315,10 @@ function stringField(rec: Record<string, unknown>, key: string): void {
  * along (CC-DATA-7), the caption is fenced, and every other scalar the output
  * schema declares is re-checked against the type that schema promises. Hashtag
  * media and discovered media are the same shape (api/discovery's
- * `HashtagMediaItem` and `DiscoveredMedia`) and are published against the same
- * schema, so they share one mapper.
+ * `HashtagMediaItem` and `DiscoveredMedia`) except for `view_count`, which only
+ * discovered media declares, so they share one mapper.
  *
- * The six re-checks below are not belt-and-braces. `hashtagMediaOutput` declares
+ * The re-checks below are not belt-and-braces. `hashtagMediaOutput` declares
  * seven fields beyond `id` and the api layer supplies every one of them through
  * a CAST of the Graph body, so `like_count: number | undefined` means no more
  * than "whatever Meta put in the JSON". One `null` under one of them fails
@@ -344,6 +346,7 @@ function mediaToRecord(m: Record<string, unknown>): Record<string, unknown> {
   stringField(rec, 'timestamp');
   numberField(rec, 'like_count');
   numberField(rec, 'comments_count');
+  numberField(rec, 'view_count');
   return rec;
 }
 
@@ -800,7 +803,8 @@ const discoverBusinessTool = defineTool({
     'and note says why). A media object returned without an id is left out, and ' +
     'omittedWithoutId plus note say how many were.' +
     ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
-    'owner turned off downloads.' +
+    'owner turned off downloads. view_count is given for reels only; it adds paid and organic ' +
+    'views, and Facebook views too when the reel is crossposted there.' +
     OTHER_ACCOUNT_CAPTION_NOTE +
     DISCOVERY_HONESTY,
   package: 'discovery',

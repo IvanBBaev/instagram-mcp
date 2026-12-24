@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   add as collaborators on a feed image, a carousel album or a reel. Instagram
   does not support them on stories. The reel and container tools also take
   `audioName`, the name of the reel's audio (CC-PUB-75).
+- `instagram_discover_business` returns `view_count` on another account's reels:
+  paid and organic views, plus Facebook views for a crossposted reel
+  (CC-DATA-157). Meta gives it for reels only.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

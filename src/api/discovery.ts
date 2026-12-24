@@ -320,6 +320,11 @@ export interface DiscoveredMedia {
   timestamp?: string;
   like_count?: number;
   comments_count?: number;
+  /**
+   * Views, paid and organic together. Meta documents it for reels only and for
+   * Business Discovery only, so it is absent on other media (CC-DATA-157).
+   */
+  view_count?: number;
 }
 
 /**
@@ -424,6 +429,7 @@ const BUSINESS_MEDIA_FIELDS = [
   'timestamp',
   'like_count',
   'comments_count',
+  'view_count',
 ].join(',');
 
 /**

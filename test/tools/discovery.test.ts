@@ -189,7 +189,8 @@ function assertMissingArgument(schema: z.ZodType, payload: unknown, key: string)
 }
 
 /**
- * The media-object field set both media edges expose. Pinned once: a dropped or
+ * The media-object field set both media edges expose (discovered media adds
+ * `view_count`, CC-DATA-157). Pinned once: a dropped or
  * renamed key here is a field a client's structured-output validator will strip
  * (or reject) even though Graph returned it.
  */
@@ -607,7 +608,7 @@ test('instagram_discover_business defaults the nested media edge to 25, not to t
     'business_discovery.username(nasa){' +
     'id,username,name,biography,website,followers_count,follows_count,media_count,' +
     'media.limit(25){id,caption,media_type,media_url,permalink,' +
-    'timestamp,like_count,comments_count}}';
+    'timestamp,like_count,comments_count,view_count}}';
   assert.equal(calls[0]?.params?.fields, expectedFields);
 });
 
@@ -1431,7 +1432,10 @@ test('discover_business output pins the discovered profile shape', () => {
     'username',
     'website',
   ]);
-  assert.deepEqual(Object.keys(elementShapeOf(out.media)).sort(), MEDIA_ITEM_KEYS);
+  assert.deepEqual(Object.keys(elementShapeOf(out.media)).sort(), [
+    ...MEDIA_ITEM_KEYS,
+    'view_count',
+  ]);
 
   const schema = z.object(out);
   // CC-DATA-2: Meta omits rather than nulls whatever it will not disclose, so
@@ -1580,9 +1584,9 @@ function pinned(schema: unknown): Record<string, unknown> | undefined {
 /**
  * The media record both `instagram_get_hashtag_media.items` and
  * `instagram_discover_business.media` publish. Written out once because the two
- * tools genuinely publish one shape (`hashtagMediaOutput`, aliased as
- * `businessMediaOutput`): if they ever diverge, one of the two comparisons below
- * fails and the divergence has to be stated on purpose. It is a hand-written
+ * tools publish one shape, except for the `view_count` that only discovered
+ * media has (stated where it is compared): if they diverge further, one of the
+ * two comparisons below fails and the divergence has to be stated on purpose. It is a hand-written
  * expectation like everything else here, not something read off the schema.
  */
 const PUBLISHED_MEDIA_ITEM = {
@@ -1879,7 +1883,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'says why). A media object returned without an id is left out, and omittedWithoutId ' +
       'plus note say how many were.' +
       ' media_url is absent on video with copyrighted or licensed audio and on a reel whose ' +
-      'owner turned off downloads.' +
+      'owner turned off downloads. view_count is given for reels only; it adds paid and organic ' +
+      'views, and Facebook views too when the reel is crossposted there.' +
       " Meta leaves the @ out of mentions in a caption unless the token's user can perform " +
       'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
       "another account's caption match a mentioned handle without the @." +
@@ -1932,7 +1937,13 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         followers_count: { type: 'number' },
         follows_count: { type: 'number' },
         media_count: { type: 'number' },
-        media: { type: 'array', items: PUBLISHED_MEDIA_ITEM },
+        media: {
+          type: 'array',
+          items: {
+            ...PUBLISHED_MEDIA_ITEM,
+            properties: { ...PUBLISHED_MEDIA_ITEM.properties, view_count: { type: 'number' } },
+          },
+        },
         mediaLimitApplied: {
           type: 'integer',
           minimum: Number.MIN_SAFE_INTEGER,
@@ -3130,8 +3141,8 @@ test('every scalar the hashtag-media schema declares is re-checked, not trusted 
 
 test('a discovered profile keeps its usable half when a nested media entry is mistyped (CC-DATA-48)', async () => {
   // `businessOutput` is the one output schema in this module that is deliberately
-  // NOT `.passthrough()`, and its `media` items are the very same schema the
-  // hashtag edge publishes. Measured before the re-checks: `MCP error -32602:
+  // NOT `.passthrough()`, and its `media` items are the schema the hashtag edge
+  // publishes plus `view_count`. Measured before the re-checks: `MCP error -32602:
   // Output validation error: Invalid structured content for tool
   // instagram_discover_business: Expected string, received null at
   // media[0].media_type` — a competitor lookup lost to one nested field.
@@ -3157,6 +3168,38 @@ test('a discovered profile keeps its usable half when a nested media entry is mi
       media: [{ id: 'p1' }],
       mediaPaging: { truncated: false },
     });
+  } finally {
+    await live.close();
+  }
+});
+
+test('real McpServer: discover_business publishes view_count on reels and drops a mistyped one (CC-DATA-157)', async () => {
+  const { req } = fakeReq(() => ({
+    business_discovery: {
+      id: 'B1',
+      media: {
+        data: [
+          { id: 'reel', media_type: 'VIDEO', view_count: 7757 },
+          { id: 'unseen', media_type: 'VIDEO', view_count: 0 },
+          { id: 'image', media_type: 'IMAGE' },
+          { id: 'bad', media_type: 'VIDEO', view_count: null },
+        ],
+      },
+    },
+  }));
+  const live = await liveDiscoveryServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_discover_business',
+      arguments: { username: 'competitor' },
+    });
+    assert.notEqual(res.isError, true, 'a mistyped view_count must not fail the lookup');
+    assert.deepEqual((res.structuredContent as { media: unknown }).media, [
+      { id: 'reel', media_type: 'VIDEO', view_count: 7757 },
+      { id: 'unseen', media_type: 'VIDEO', view_count: 0 },
+      { id: 'image', media_type: 'IMAGE' },
+      { id: 'bad', media_type: 'VIDEO' },
+    ]);
   } finally {
     await live.close();
   }

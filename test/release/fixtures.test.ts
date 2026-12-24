@@ -823,6 +823,7 @@ const POLICY_PARTITION: Readonly<Record<string, readonly string[]>> = {
     'timestamp',
     'total_count',
     'type',
+    'view_count',
   ],
   keepDeep: [],
   id: [

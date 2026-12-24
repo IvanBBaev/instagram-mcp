@@ -79,7 +79,8 @@ const EXPECTED_HASHTAG_MEDIA_FIELDS = [
 const EXPECTED_DISCOVERY_FIELD_SPEC =
   'business_discovery.username(target){' +
   'id,username,name,biography,website,followers_count,follows_count,media_count,' +
-  'media.limit(10){id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count}}';
+  'media.limit(10){id,caption,media_type,media_url,permalink,timestamp,like_count,' +
+  'comments_count,view_count}}';
 
 // --- searchHashtag ---------------------------------------------------------
 

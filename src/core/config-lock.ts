@@ -100,8 +100,19 @@ async function clearStaleLock(lockPath: string, judged: LockSnapshot): Promise<v
 }
 
 /**
- * Give back a lock this process took. It is forgotten first, whatever happens
- * next (CC-CFG-58), and removed best-effort (CC-CFG-56) — and only while it is
+ * Stop counting `record` as held. Another writer in this process may already
+ * hold a new lock at the same path, and that entry stays (CC-CFG-95).
+ */
+function forgetLock(lockPath: string, record: string): void {
+  if (heldLocks.get(lockPath) === record) heldLocks.delete(lockPath);
+}
+
+/**
+ * Give back a lock this process took. It is forgotten whether or not the
+ * removal works (CC-CFG-58), but only once that has been tried: forgotten
+ * first, a waiter in this process judged it dead and cleared it too, and the
+ * later of the two removals could take the next writer's lock (CC-CFG-95).
+ * The removal is best-effort (CC-CFG-56) and happens only while the lock is
  * still ours: a lock cleared under this writer and taken by another is that
  * writer's to release (CC-CFG-62). That includes a lock with no record yet,
  * which is another writer caught between its create and its write; whatever
@@ -109,12 +120,13 @@ async function clearStaleLock(lockPath: string, judged: LockSnapshot): Promise<v
  * writer to judge, as a lock whose release failed always was.
  */
 async function releaseLock(lockPath: string, record: string): Promise<void> {
-  heldLocks.delete(lockPath);
   // The nonce makes this record unique to this lock, so the record alone
   // identifies it; an empty lock, the case CC-CFG-90 adds the file identity
   // for, is never ours.
-  if ((await readLockRecord(lockPath)) !== record) return;
-  await rm(lockPath, { force: true }).catch(() => undefined);
+  if ((await readLockRecord(lockPath)) === record) {
+    await rm(lockPath, { force: true }).catch(() => undefined);
+  }
+  forgetLock(lockPath, record);
 }
 
 /**
@@ -238,7 +250,10 @@ async function acquireLock(
     }
     return undefined;
   }
+  // Held before the record can be read (CC-CFG-95): a waiter in this process
+  // that reads a record of its own pid not listed here judges the lock dead.
   const record = newLockRecord();
+  heldLocks.set(lockPath, record);
   try {
     await handle.writeFile(record);
   } catch (err) {
@@ -246,10 +261,10 @@ async function acquireLock(
     // one, give it back (best-effort) and fail like any other write step.
     await handle.close().catch(() => undefined);
     await rm(lockPath, { force: true }).catch(() => undefined);
+    forgetLock(lockPath, record);
     throw storeFailure(err, 'write', filePath);
   }
   await handle.close();
-  heldLocks.set(lockPath, record);
   return record;
 }
 

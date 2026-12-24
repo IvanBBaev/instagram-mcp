@@ -11,7 +11,7 @@
  * (no token to stdout, chmod 0600 on POSIX) and the comment-preserving, atomic
  * rewrite are asserted directly.
  */
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   chmod,
@@ -27,6 +27,7 @@ import {
   symlink,
   utimes,
   writeFile,
+  type FileHandle,
 } from 'node:fs/promises';
 import {
   chmodSync,
@@ -2429,6 +2430,96 @@ test('two concurrent writes for different profiles both survive', async () => {
   assert.equal(env.IG_PROFILE_BETA_ACCESS_TOKEN, 'beta-token');
   assert.equal(env.IG_PROFILE_GAMMA_ACCESS_TOKEN, 'gamma-token');
   assert.deepEqual(await readdir(path.dirname(envPath)), ['.env'], 'the lock is released');
+});
+
+/**
+ * Count the lock creates of one store, running `onHandle` on each handle made.
+ * `retried` resolves once a waiter's SECOND create has settled: by then it has
+ * read and judged the lock it met, so no test has to guess how long that takes.
+ */
+function watchLockCreates(
+  t: TestContext,
+  lockPath: string,
+  onHandle: (handle: FileHandle) => void = () => undefined,
+): { created: () => number; retried: Promise<void> } {
+  const realOpen = fsPromises.open;
+  let created = 0;
+  let settled = 0;
+  let markRetried = (): void => undefined;
+  const retried = new Promise<void>((resolve) => (markRetried = resolve));
+  t.mock.method(fsPromises, 'open', async (target: string, flags?: string, mode?: number) => {
+    if (String(target) !== lockPath) return realOpen(target, flags, mode);
+    try {
+      const handle = await realOpen(target, flags, mode);
+      created += 1;
+      onHandle(handle);
+      return handle;
+    } finally {
+      // The holder's create, the waiter's refused one, then the waiter's retry.
+      if (++settled === 3) markRetried();
+    }
+  });
+  return { created: () => created, retried };
+}
+
+test('a lock this process is still taking is not judged dead by its own waiter (CC-CFG-95)', async (t) => {
+  // The record is on disk before the create's handle closes. A waiter in the
+  // same process that read it in between saw its own pid, found the lock not
+  // listed as held, cleared it, and wrote beside the first writer.
+  const filePath = path.join(await tempConfigDir(), '.env');
+  let closing = false;
+  let createdMeanwhile = 0;
+  const creates = watchLockCreates(t, `${filePath}.lock`, (handle) => {
+    if (creates.created() !== 1) return;
+    const realClose = handle.close.bind(handle);
+    handle.close = async () => {
+      closing = true;
+      await creates.retried;
+      createdMeanwhile = creates.created();
+      await realClose();
+    };
+  });
+  syncBuiltinESMExports();
+  try {
+    const first = withStoreLock(filePath, 10_000, async () => {});
+    while (!closing) await sleep(1);
+    await withStoreLock(filePath, 10_000, async () => {});
+    await first;
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(createdMeanwhile, 1, 'the waiter did not take the lock beside its holder');
+});
+
+test('a lock being released is not cleared by a waiter in the same process (CC-CFG-95)', async (t) => {
+  // Released and cleared at once, the later removal could take the lock a third
+  // writer had just created. Only the release may remove it.
+  const filePath = path.join(await tempConfigDir(), '.env');
+  const lockPath = `${filePath}.lock`;
+  const creates = watchLockCreates(t, lockPath);
+  const realRm = fsPromises.rm;
+  let removals = 0;
+  let createdMeanwhile = 0;
+  t.mock.method(fsPromises, 'rm', async (target: string, opts?: object) => {
+    if (String(target) === lockPath && ++removals === 1) {
+      await creates.retried;
+      createdMeanwhile = creates.created();
+    }
+    return realRm(target, opts);
+  });
+  syncBuiltinESMExports();
+  try {
+    const first = withStoreLock(filePath, 10_000, async () => {});
+    while (removals === 0) await sleep(1);
+    await withStoreLock(filePath, 10_000, async () => {});
+    await first;
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.equal(createdMeanwhile, 1, 'the waiter did not clear the lock under its release');
+  assert.equal(removals, 2, 'one removal for each writer');
 });
 
 /** A store path whose directory refuses new files until `reopen` is called. */

@@ -256,6 +256,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Windows, saving credentials while another `login` or `refresh` was just
+  finishing could fail with `EPERM` and lose the new token. The writer now
+  waits its turn, as on other platforms (CC-CFG-94).
 - The `instagram_get_media_insights` description says that `likes`, `comments`,
   `views` and `total_interactions` leave ads out while account-level `views`
   and `total_interactions` include them, that `total_*` include ads, and that

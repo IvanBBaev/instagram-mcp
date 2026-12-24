@@ -6,7 +6,7 @@
  *
  * Moved unchanged from `core/config-write.ts` on 2026-10-27.
  */
-import { lstat, open, readFile, rm, stat } from 'node:fs/promises';
+import { type FileHandle, lstat, open, readFile, rm, stat } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { hostname } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -23,6 +23,8 @@ export const LOCK_TIMEOUT_MS = 10_000;
 const LOCK_STALE_MS = 30_000;
 /** Pause between attempts to take a held lock. */
 const LOCK_RETRY_MS = 20;
+/** How long a refused create is retried on Windows (see {@link createLock}). */
+const DELETE_PENDING_GRACE_MS = 1_000;
 /**
  * What this process writes into a lock it takes: its pid and host, so a waiter
  * can ask whether the owner is still running instead of guessing from the age,
@@ -191,17 +193,46 @@ async function lockIsStale(lockPath: string, record: string): Promise<boolean> {
 }
 
 /**
+ * Create the lock file exclusively, or reject with the raw `node:fs` error.
+ *
+ * Corner case (CC-CFG-94): on Windows a file being deleted keeps its name until
+ * its last handle closes, and a create at that name is refused as access denied
+ * (`EPERM` from libuv), not `EEXIST`. A writer that tried while another was
+ * releasing the lock therefore failed at once instead of waiting its turn. The
+ * code is the same one a directory closed to this user gives, so the refusal is
+ * retried for a short grace only, and is reported if it lasts. Elsewhere an
+ * unlinked name is free at once and a refusal is final.
+ */
+async function createLock(lockPath: string, platform: NodeJS.Platform): Promise<FileHandle> {
+  const giveUp = Date.now() + DELETE_PENDING_GRACE_MS;
+  for (;;) {
+    try {
+      return await open(lockPath, 'wx', 0o600);
+    } catch (err) {
+      const code = String((err as NodeJS.ErrnoException).code);
+      const maybePending = platform === 'win32' && ['EPERM', 'EACCES'].includes(code);
+      if (!maybePending || Date.now() >= giveUp) throw err;
+    }
+    await sleep(LOCK_RETRY_MS);
+  }
+}
+
+/**
  * Take the lock: create it exclusively and record this process as its owner.
  * Returns the record written, or `undefined` when another writer holds the lock.
  */
-async function acquireLock(lockPath: string, filePath: string): Promise<string | undefined> {
+async function acquireLock(
+  lockPath: string,
+  filePath: string,
+  platform: NodeJS.Platform,
+): Promise<string | undefined> {
   let handle;
   try {
-    handle = await open(lockPath, 'wx', 0o600);
+    handle = await createLock(lockPath, platform);
   } catch (err) {
     // `EEXIST` is the one failure waiting can cure: another writer holds the
     // lock. Anything else (`ENAMETOOLONG`, `EACCES` on a directory an ACL has
-    // closed) will not clear by retrying, so it fails now like any other step.
+    // closed) will not clear by waiting, so it fails like any other step.
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
       throw storeFailure(err, 'write', filePath);
     }
@@ -249,16 +280,19 @@ async function acquireLock(lockPath: string, filePath: string): Promise<string |
  * syscall wide, and only after a writer has crashed or been judged so. A build
  * from before the nonce parses no owner from a new record and judges it by age
  * alone, as it judges a lock from another host.
+ *
+ * `platform` is a parameter so the Windows wait can be tested on POSIX.
  */
 export async function withStoreLock(
   filePath: string,
   timeoutMs: number,
   critical: () => Promise<void>,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<void> {
   const lockPath = `${filePath}.lock`;
   const deadline = Date.now() + timeoutMs;
   let held: string | undefined;
-  while ((held = await acquireLock(lockPath, filePath)) === undefined) {
+  while ((held = await acquireLock(lockPath, filePath, platform)) === undefined) {
     if (Date.now() >= deadline) {
       throw new InstagramError(
         `Cannot write the credential store at ${filePath}: its lock ${lockPath} is held by ` +

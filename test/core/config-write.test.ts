@@ -44,8 +44,10 @@ import crypto from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fsPromises from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
+import { setTimeout as sleep } from 'node:timers/promises';
 import dotenv from 'dotenv';
 
+import { withStoreLock } from '../../src/core/config-lock.js';
 import { namedEnvFile, resolveConfigHome, writeCredentials } from '../../src/core/config-write.js';
 import { loadProfiles, tokenFingerprint } from '../../src/core/config.js';
 import { isInstagramError } from '../../src/core/types.js';
@@ -2427,6 +2429,59 @@ test('two concurrent writes for different profiles both survive', async () => {
   assert.equal(env.IG_PROFILE_BETA_ACCESS_TOKEN, 'beta-token');
   assert.equal(env.IG_PROFILE_GAMMA_ACCESS_TOKEN, 'gamma-token');
   assert.deepEqual(await readdir(path.dirname(envPath)), ['.env'], 'the lock is released');
+});
+
+/** A store path whose directory refuses new files until `reopen` is called. */
+async function closedStoreDir(): Promise<{ filePath: string; reopen: () => Promise<void> }> {
+  const dir = await tempConfigDir();
+  await chmod(dir, 0o500);
+  return { filePath: path.join(dir, '.env'), reopen: () => chmod(dir, 0o700) };
+}
+
+test('a create refused while the old lock is being deleted is retried on Windows (CC-CFG-94)', async () => {
+  // Windows answers "access denied" for a name whose file is still being
+  // deleted. A directory closed for a moment gives POSIX the same refusal.
+  if (process.platform === 'win32' || process.getuid?.() === 0) return;
+  const { filePath, reopen } = await closedStoreDir();
+  let ran = false;
+  const reopened = sleep(60).then(reopen);
+  await withStoreLock(
+    filePath,
+    10_000,
+    async () => {
+      ran = true;
+    },
+    'win32',
+  );
+  await reopened;
+  assert.equal(ran, true);
+  assert.deepEqual(await readdir(path.dirname(filePath)), [], 'the lock is released');
+});
+
+test('a create that stays refused on Windows is reported, not waited on (CC-CFG-94)', async () => {
+  if (process.platform === 'win32' || process.getuid?.() === 0) return;
+  const { filePath, reopen } = await closedStoreDir();
+  let ran = false;
+  try {
+    await assert.rejects(
+      withStoreLock(
+        filePath,
+        60_000,
+        async () => {
+          ran = true;
+        },
+        'win32',
+      ),
+      (err: unknown) => {
+        assert.ok(isInstagramError(err));
+        assert.match(err.message, /^Cannot write the credential store at .* \(EACCES\)/);
+        return true;
+      },
+    );
+  } finally {
+    await reopen();
+  }
+  assert.equal(ran, false);
 });
 
 test('a held lock is waited on, then times out naming the lock, store untouched', async () => {

@@ -926,6 +926,7 @@ test('real McpServer: the published contract of instagram_list_media is pinned e
           "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
           "Meta's reference says this edge returns at most the 10,000 most recently created media, so " +
           "an account's older posts beyond those cannot be listed here. " +
+          'For the posts of a period, set since and until instead of paging through everything. ' +
           'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
           'absent when Instagram does not disclose them. ' +
           "like_count and comments_count count this media only: an album's counts leave out likes and comments on its items, neither includes engagement on promoted copies of the post, and comments_count includes replies but not the caption. " +
@@ -958,6 +959,22 @@ test('real McpServer: the published contract of instagram_list_media is pinned e
               description:
                 "Opaque pagination cursor from a previous response's paging.after. Omit to start from the " +
                 'newest media.',
+            },
+            since: {
+              type: 'integer',
+              minimum: 0,
+              maximum: Number.MAX_SAFE_INTEGER,
+              description:
+                'Start of the time range as a Unix timestamp in seconds. Repeat the same since and until ' +
+                'when continuing with after.',
+            },
+            until: {
+              type: 'integer',
+              minimum: 0,
+              maximum: Number.MAX_SAFE_INTEGER,
+              description:
+                'End of the time range as a Unix timestamp in seconds. Must not be before since. Omit to ' +
+                'read up to the newest media.',
             },
             fetchAll: {
               type: 'boolean',
@@ -1243,7 +1260,7 @@ test('captions are fenced on their own, not only when other fields happen to be 
   );
 });
 
-test('instagram_list_media logs exactly limit/fetchAll/hasCursor — and never the cursor itself', () => {
+test('instagram_list_media logs exactly limit/since/until/fetchAll/hasCursor — and never the cursor itself', () => {
   // `logFields` is the audit line for this call: it is what an operator reads
   // when reconstructing what the model did, and it is written on every
   // invocation. Three properties matter and none of them is observable from a
@@ -1259,13 +1276,20 @@ test('instagram_list_media logs exactly limit/fetchAll/hasCursor — and never t
   assert.ok(fn, 'the listing declares an audit line');
 
   assert.deepEqual(
-    fn({ limit: 10, after: 'QVFIUm5xd0...', fetchAll: true, account: 'work' }),
-    { limit: 10, fetchAll: true, hasCursor: true },
+    fn({
+      limit: 10,
+      after: 'QVFIUm5xd0...',
+      since: 100,
+      until: 200,
+      fetchAll: true,
+      account: 'work',
+    }),
+    { limit: 10, since: 100, until: 200, fetchAll: true, hasCursor: true },
     'the cursor is reduced to a boolean and the profile name is left out',
   );
   assert.deepEqual(
     fn({}),
-    { limit: undefined, fetchAll: false, hasCursor: false },
+    { limit: undefined, since: undefined, until: undefined, fetchAll: false, hasCursor: false },
     'an argument-free call still states the walk mode and the absence of a cursor',
   );
 });
@@ -1487,6 +1511,27 @@ test('list_media describes whose media it lists, that stories are not among them
     'When true, follow cursors and aggregate pages up to the server item cap (IG_MAX_ITEMS). The ' +
       'result sets paging.truncated=true when the cap is reached while more media remained.',
   );
+});
+
+test('instagram_list_media forwards a time range; instagram_list_stories takes none (CC-DATA-156)', async () => {
+  const { req, calls } = fakeReq(() => ({ data: [], paging: {} }));
+  await tool('instagram_list_media').handler({ since: 100, until: 200 }, makeCtx(req));
+  assert.equal(calls[0]?.params?.since, 100);
+  assert.equal(calls[0]?.params?.until, 200);
+
+  const input = tool('instagram_list_media').input;
+  // Milliseconds or a date string would ask Graph for a different period.
+  assertMentions(describeOf(input, 'since'), 'Unix timestamp in seconds');
+  assertMentions(describeOf(input, 'until'), 'Unix timestamp in seconds');
+  // Each call is stateless: a continuation that drops the range leaves the period.
+  assertMentions(
+    describeOf(input, 'since'),
+    'Repeat the same since and until when continuing with after.',
+  );
+  // The /stories reference documents no range, so offering one would promise a
+  // filter Instagram may ignore.
+  const stories = Object.keys(tool('instagram_list_stories').input);
+  assert.ok(!stories.includes('since') && !stories.includes('until'));
 });
 
 test('media tools say Meta omits media_url on video with licensed audio, own media included (CC-DATA-146)', () => {

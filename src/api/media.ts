@@ -791,18 +791,45 @@ export interface ListMediaParams extends PageParams {
   authPath?: AuthPath;
 }
 
+/** {@link ListMediaParams} plus the time range only the `/media` edge documents. */
+export interface ListMediaRangeParams extends ListMediaParams {
+  /** Range start, Unix seconds. */
+  since?: number;
+  /** Range end, Unix seconds. */
+  until?: number;
+}
+
 /**
  * List the operated account's own media, newest-first, cursor-paginated.
  * Pagination semantics (cap, resume cursor, termination guards) live in
- * {@link fetchPagedEdge}.
+ * {@link fetchPagedEdge}. `since`/`until` go out on every page of the walk, so a
+ * cursor is never followed outside the range it was issued for (CC-DATA-156).
  */
-export async function listMedia(req: IgRequestFn, params: ListMediaParams): Promise<PagedMedia> {
+export async function listMedia(
+  req: IgRequestFn,
+  params: ListMediaRangeParams,
+): Promise<PagedMedia> {
+  const { since, until } = params;
+  // Refused before the call: Graph would spend quota on a range that holds
+  // nothing, and an empty page reads like an account that posted nothing.
+  if (since !== undefined && until !== undefined && since > until) {
+    throw new InstagramError(
+      `\`since\` (${since}) is after \`until\` (${until}); the time range must start before it ends.`,
+      { kind: 'validation' },
+    );
+  }
   return fetchPagedEdge<MediaItem, MediaItem>(
     req,
     (after) => ({
       method: 'GET',
       path: `/${encodeURIComponent(params.igAccountId)}/media`,
-      params: { fields: mediaFieldsFor(params.authPath), limit: params.limit, after },
+      params: {
+        fields: mediaFieldsFor(params.authPath),
+        limit: params.limit,
+        since,
+        until,
+        after,
+      },
     }),
     params,
     (m) => m,

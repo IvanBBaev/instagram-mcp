@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `active_follower_count` and `follower_count`; `follower_count` is a time
     series only.
   - Account `viewers` requested alone reaches back 200 days instead of 90.
+- `instagram_list_media` takes `since` and `until` (Unix seconds), so the posts
+  of a period can be read without paging back from the newest one. A range that
+  ends before it starts is refused before the call.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

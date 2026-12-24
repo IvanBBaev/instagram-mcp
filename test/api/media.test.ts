@@ -91,6 +91,65 @@ test('listMedia returns a single page with its cursor and forwards limit/fields'
   assert.equal(calls[0]?.params?.fields, EXPECTED_MEDIA_FIELDS);
 });
 
+test('listMedia sends since and until on every page of the walk (CC-DATA-156)', async () => {
+  // A cursor followed without the range it was issued for could walk out of the
+  // period, and the caller would report posts from outside it.
+  let n = 0;
+  const { req, calls } = fakeReq(() => {
+    n += 1;
+    return n === 1
+      ? { data: [{ id: '1' }], paging: { cursors: { after: 'C1' }, next: 'https://graph/next' } }
+      : { data: [{ id: '2' }] };
+  });
+
+  const res = await listMedia(req, {
+    igAccountId: '999',
+    maxItems: 10,
+    fetchAll: true,
+    since: 100,
+    until: 200,
+  });
+
+  assert.deepEqual(
+    res.items.map((m) => m.id),
+    ['1', '2'],
+  );
+  assert.deepEqual(
+    calls.map((c) => [c.params?.since, c.params?.until, c.params?.after]),
+    [
+      [100, 200, undefined],
+      [100, 200, 'C1'],
+    ],
+  );
+});
+
+test('listMedia refuses a range that ends before it starts, and accepts equal or single bounds (CC-DATA-156)', async () => {
+  const { req, calls } = fakeReq(() => ({ data: [] }));
+  const base = { igAccountId: '999', maxItems: 10 };
+
+  await assert.rejects(
+    () => listMedia(req, { ...base, since: 201, until: 200 }),
+    (e: unknown) =>
+      e instanceof InstagramError &&
+      e.kind === 'validation' &&
+      e.message ===
+        '`since` (201) is after `until` (200); the time range must start before it ends.',
+  );
+  assert.equal(calls.length, 0, 'refused before any request');
+
+  await listMedia(req, { ...base, since: 200, until: 200 });
+  await listMedia(req, { ...base, since: 200 });
+  await listMedia(req, { ...base, until: 200 });
+  assert.deepEqual(
+    calls.map((c) => [c.params?.since, c.params?.until]),
+    [
+      [200, 200],
+      [200, undefined],
+      [undefined, 200],
+    ],
+  );
+});
+
 test('listMedia sends exactly the documented query parameters and invents no page size', async () => {
   // `limit` is a page-size HINT that belongs to the CALLER. A default injected
   // here overrides whatever Instagram would have chosen and does it invisibly:
@@ -117,7 +176,7 @@ test('listMedia sends exactly the documented query parameters and invents no pag
   // off the 429/5xx retry on a plain feed read, and a `body` on a GET, which
   // attaches a form payload to a listing. One equality closes all of them.
   //
-  // `limit` and `after` are written out with an explicit `undefined` on purpose:
+  // `limit`, `since`, `until` and `after` are written out with an explicit `undefined` on purpose:
   // that is the literal shape a first, unhinted page builds, and
   // `node:assert/strict`'s deepEqual compares OWN keys, so naming them is what
   // keeps the pin honest in both directions — it fails on a default page size
@@ -125,7 +184,13 @@ test('listMedia sends exactly the documented query parameters and invents no pag
   assert.deepEqual(calls[0], {
     method: 'GET',
     path: '/999/media',
-    params: { fields: EXPECTED_MEDIA_FIELDS, limit: undefined, after: undefined },
+    params: {
+      fields: EXPECTED_MEDIA_FIELDS,
+      limit: undefined,
+      since: undefined,
+      until: undefined,
+      after: undefined,
+    },
   });
 });
 

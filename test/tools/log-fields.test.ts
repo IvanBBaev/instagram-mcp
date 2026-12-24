@@ -90,8 +90,8 @@ const CASES: LogCase[] = [
   // --- media ---------------------------------------------------------------
   {
     name: 'instagram_list_media',
-    args: { limit: 25, fetchAll: true, after: 'CURSOR' },
-    expect: { limit: 25, fetchAll: true, hasCursor: true },
+    args: { limit: 25, fetchAll: true, after: 'CURSOR', since: 100, until: 200 },
+    expect: { limit: 25, since: 100, until: 200, fetchAll: true, hasCursor: true },
   },
   {
     name: 'instagram_list_stories',

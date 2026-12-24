@@ -362,6 +362,7 @@ const listMediaTool = defineTool({
     "server's item cap (IG_MAX_ITEMS), in which case paging.truncated is true if more media remained. " +
     "Meta's reference says this edge returns at most the 10,000 most recently created media, so " +
     "an account's older posts beyond those cannot be listed here. " +
+    'For the posts of a period, set since and until instead of paging through everything. ' +
     'Captions are returned as fenced, untrusted text. Some fields (like_count, media_url) may be ' +
     'absent when Instagram does not disclose them. ' +
     ENGAGEMENT_COUNTS_NOTE +
@@ -392,6 +393,24 @@ const listMediaTool = defineTool({
         "Opaque pagination cursor from a previous response's paging.after. Omit to start from the " +
           'newest media.',
       ),
+    since: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'Start of the time range as a Unix timestamp in seconds. Repeat the same since and until ' +
+          'when continuing with after.',
+      ),
+    until: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'End of the time range as a Unix timestamp in seconds. Must not be before since. Omit to ' +
+          'read up to the newest media.',
+      ),
     fetchAll: z
       .boolean()
       .optional()
@@ -409,6 +428,8 @@ const listMediaTool = defineTool({
   // operator: it says the default applies to "absent", not to "falsy".
   logFields: (args) => ({
     limit: args.limit,
+    since: args.since,
+    until: args.until,
     fetchAll: args.fetchAll ?? false,
     // Equivalent-mutant note: `!!args.after` cannot be told apart from this.
     // The single value that separates them is `after: ''`, and `logFields` never
@@ -425,6 +446,8 @@ const listMediaTool = defineTool({
       maxItems: ctx.settings.maxItems,
       limit: args.limit,
       after: args.after,
+      since: args.since,
+      until: args.until,
       // Equivalent-mutant note: two mutants of this line are unobservable.
       // `args.fetchAll || false` coincides with `??` for the same reason as in
       // logFields above. Dropping the coalesce entirely (`fetchAll:

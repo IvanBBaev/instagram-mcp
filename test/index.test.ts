@@ -2779,6 +2779,18 @@ test('the stdio transport speaks MCP on stdout and keeps every diagnostic on std
       ],
     );
 
+    // So are the workflow skills: the same three as the prompts.
+    send({ jsonrpc: '2.0', id: 5, method: 'skills/list' });
+    const skilled = (await awaitResponse(5)).result as { skills?: { uri: string }[] };
+    assert.deepEqual(
+      (skilled.skills ?? []).map((s) => s.uri),
+      [
+        'skill://instagram-caption-to-publish/SKILL.md',
+        'skill://instagram-comment-triage/SKILL.md',
+        'skill://instagram-weekly-report/SKILL.md',
+      ],
+    );
+
     // Every line on stdout parsed as JSON-RPC above; the logs went elsewhere.
     const stderr = running.stderr();
     assert.ok(!stderr.includes(TOKEN), 'the redactor must mask the token in the startup logs');

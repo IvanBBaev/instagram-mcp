@@ -50,6 +50,16 @@ function runNode(args: string[], extraEnv: Record<string, string> = {}): SpawnSy
   });
 }
 
+test('an install without a lockfile stays on the SDK minor this release was tested with (CC-CFG-97)', () => {
+  const { dependencies } = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
+    dependencies: Record<string, string>;
+  };
+  // `~` on the server: its extensions option may change in any minor. An exact
+  // node adapter: its patch releases raise their peer range on the server.
+  assert.match(dependencies['@modelcontextprotocol/server'] ?? '', /^~2\.\d+\.\d+$/);
+  assert.match(dependencies['@modelcontextprotocol/node'] ?? '', /^2\.\d+\.\d+$/);
+});
+
 test('bin launcher exists and starts with the Node shebang', () => {
   assert.ok(existsSync(binPath), 'bin/instagram-mcp-ai.cjs must exist');
   const source = readFileSync(binPath, 'utf8');

@@ -166,7 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skills-aware client can find them with `skills/list` and `skills/get` and
   read them as `skill://<name>/SKILL.md` resources. A skill is served only when
   every tool it names is exposed, the same gate the prompts use. Built on the
-  SDK's `SkillsExtension`, whose `attach` is still experimental in SDK 2.4.0.
+  SDK's `SkillsExtension`, whose wiring is still experimental in the SDK.
 - `instagram_get_accounts_overview` (package `account`, read-only): one report
   across the configured account profiles, with each profile's handle and
   follower / following / media counts plus totals. Cross-account reads are
@@ -213,10 +213,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input, which [docs/stability.md](docs/stability.md) §1 classes as major.
 - An empty `NO_COLOR=` no longer turns off `doctor` colours; only a non-empty
   value does, per no-color.org (CC-PROC-215).
-- MCP TypeScript SDK bumped to 2.4 (`@modelcontextprotocol/server`, `client`
-  and `core` 2.4.0, `node` 2.1.2). No tool schema uses the features 2.4
-  changes (`x-mcp-header`, a root `$ref` from `.meta({ id })`, a custom
-  `$id`/`$ref` URI scheme), so tool listings and results are unchanged.
+- MCP TypeScript SDK bumped to 2.6 (`@modelcontextprotocol/server` 2.6.0,
+  `node` 2.1.3). Tool listings and results are unchanged. A protocol request
+  with invalid parameters, such as `prompts/get` without a string `name`, is
+  now answered with `-32602` instead of `-32603`, as `tools/call` already was.
+- The SDK is now held to the minor a release was tested with (`server` `~2.6.0`,
+  `node` exactly `2.1.3`), so an `npx` install cannot pick up a later SDK that
+  removes an experimental API this server uses (CC-CFG-97).
 - Internal, contracts only: the 3.0 ports are frozen (`CredentialProvider`,
   `WriteJournal`, `ProfileDirectory`, injectable `SemaphoreRegistry`,
   `HashtagBudgetLedger` and `SecretRegistry`) and `ToolContext` gains six

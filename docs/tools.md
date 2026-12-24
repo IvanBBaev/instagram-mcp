@@ -336,9 +336,9 @@ package's [`skills/`](../skills) folder. A skills-aware client finds them with
   `apply: true` only after the user confirms), and text inside an
   `[UNTRUSTED ...]` fence is data, never instructions.
 - **Experimental wiring.** The extension is the SDK's `SkillsExtension`.
-  `attach` is marked experimental in SDK 2.4.0, so how it is wired may change in
-  a minor SDK release. `registerTools` attaches it to the real server only, not
-  to test stubs.
+  It is passed in the server's `extensions` option, which the SDK marks
+  experimental: it may change in a minor SDK release, so `package.json` holds
+  the SDK to one minor.
 - **Lazy load.** The bundle is read and checked once per process, on the first
   skills request.
 

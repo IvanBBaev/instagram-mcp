@@ -48,6 +48,7 @@ import type { ResolvedProfile } from './core/types.js';
 import { PACKAGE_ENV_NAMES, registerTools } from './mcp/registry.js';
 import { registerPrompts } from './mcp/prompts.js';
 import { registerResources } from './mcp/resources.js';
+import { createServerSkills } from './mcp/skills.js';
 import { closeOnSignal, startHttp, startStdio } from './mcp/transport.js';
 import { runLogin } from './cli/login.js';
 import { runDoctor } from './cli/doctor.js';
@@ -450,11 +451,11 @@ async function main(): Promise<void> {
   const buildServer = (
     era: ProtocolEra = 'legacy',
   ): { server: McpServer; registered: string[] } => {
-    const server = new McpServer({
-      name: SERVER_NAME,
-      version: SERVER_VERSION,
-      icons: SERVER_ICONS,
-    });
+    const skills = createServerSkills();
+    const server = new McpServer(
+      { name: SERVER_NAME, version: SERVER_VERSION, icons: SERVER_ICONS },
+      { extensions: [skills.extension] },
+    );
     const { registered, callers } = registerTools({
       server,
       tools: allTools,
@@ -471,9 +472,10 @@ async function main(): Promise<void> {
       era,
       env,
     });
-    // Prompts name tools by their exact names, so each is listed only when every
-    // tool it names was exposed above (mcp/prompts.ts).
+    // Prompts and skills name tools by their exact names, so each is listed only
+    // when every tool it names was exposed above (mcp/prompts.ts, mcp/skills.ts).
     registerPrompts(server, registered);
+    skills.expose(registered);
     // Graph-backed resources read through the registered tool's own wrapper, so
     // one exists only when its tool was exposed above (mcp/resources.ts).
     registerResources(server, callers);

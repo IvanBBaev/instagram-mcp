@@ -13,16 +13,16 @@
  * its prompt's `tools`.
  *
  * The bundle is read lazily, once per process, on the first skills request: the
- * extension's handlers are async, so `attachSkills` itself stays synchronous and
- * does no I/O, and a client that never asks for skills costs nothing.
+ * extension's handlers are async, so `createServerSkills` itself stays
+ * synchronous and does no I/O, and a client that never asks for skills costs
+ * nothing.
  *
- * `SkillsExtension.attach` is marked experimental in SDK 2.4.0 ("how an
- * extension is wired to a server may change in a minor release").
+ * The SDK marks the `extensions` server option experimental ("may change in a
+ * minor release"), which is why package.json holds the SDK to one minor.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { McpServer } from '@modelcontextprotocol/server';
 import {
   SkillsExtension,
   type Skill,
@@ -78,16 +78,17 @@ export function bundledSkills(): Promise<BundledSkill[]> {
 
 /**
  * A `SkillSource` over `load()` that serves only the skills whose every named
- * tool is in `registered`. A hidden skill is absent from `skills/list`, and
+ * tool is in `registered()`, asked on each request. A hidden skill is absent from `skills/list`, and
  * `skills/get` and resource reads treat it as unknown.
  */
 export function gatedSkillSource(
-  registered: readonly string[],
+  registered: () => readonly string[],
   load: () => Promise<BundledSkill[]> = bundledSkills,
 ): SkillSource {
-  const exposed = new Set(registered);
-  const visible = async (): Promise<BundledSkill[]> =>
-    (await load()).filter((entry) => entry.tools.every((tool) => exposed.has(tool)));
+  const visible = async (): Promise<BundledSkill[]> => {
+    const exposed = new Set(registered());
+    return (await load()).filter((entry) => entry.tools.every((tool) => exposed.has(tool)));
+  };
   return {
     list: async () => ({ skills: (await visible()).map((entry) => entry.skill) }),
     get: async (uri) => (await visible()).find((entry) => entry.skill.uri === uri)?.skill,
@@ -101,13 +102,25 @@ export function gatedSkillSource(
   };
 }
 
+/** The Skills extension for one server, and the gate `registerTools` fills in. */
+export interface ServerSkills {
+  /** Goes in the server's `extensions` option. */
+  extension: SkillsExtension;
+  /** Serve the skills whose every named tool is in `registered`. */
+  expose: (registered: readonly string[]) => void;
+}
+
 /**
- * Attach the Skills extension to `server`, gated by the tools `registerTools`
- * exposed. Must run before the server connects. A no-op for anything that is
- * not a real `McpServer`: `registerTools` accepts McpServer-shaped stubs in unit
- * tests, and the extension needs the real server's request plumbing.
+ * The Skills extension for one server. The SDK takes extensions when the server
+ * is constructed, which is before `registerTools` can say which tools it
+ * exposed, so nothing is served until `expose` is called.
  */
-export function attachSkills(server: McpServer, registered: readonly string[]): void {
-  if (!(server instanceof McpServer)) return;
-  new SkillsExtension({ source: gatedSkillSource(registered) }).attach(server);
+export function createServerSkills(): ServerSkills {
+  let exposed: readonly string[] = [];
+  return {
+    extension: new SkillsExtension({ source: gatedSkillSource(() => exposed) }),
+    expose: (registered) => {
+      exposed = registered;
+    },
+  };
 }

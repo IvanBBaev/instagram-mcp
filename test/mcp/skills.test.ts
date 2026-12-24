@@ -15,8 +15,8 @@ import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { McpServer, InMemoryTransport } from '@modelcontextprotocol/server';
 import {
   SKILLS_ROOT,
-  attachSkills,
   bundledSkills,
+  createServerSkills,
   gatedSkillSource,
   loadBundledSkills,
 } from '../../src/mcp/skills.js';
@@ -62,13 +62,17 @@ interface Live {
   close: () => Promise<void>;
 }
 
-/** Register the real tool surface under `env`/`profile`; the skills attach with it. */
+/** Register the real tool surface under `env`/`profile`, wired as `src/index.ts` does. */
 async function live(
   env: Record<string, string>,
   profile: ResolvedProfile = fbProfile,
 ): Promise<Live> {
-  const server = new McpServer({ name: 'instagram-mcp-ai-test', version: '0.0.0' });
-  registerTools({
+  const gate = createServerSkills();
+  const server = new McpServer(
+    { name: 'instagram-mcp-ai-test', version: '0.0.0' },
+    { extensions: [gate.extension] },
+  );
+  const { registered } = registerTools({
     server,
     tools: allTools,
     profiles: [profile],
@@ -79,6 +83,12 @@ async function live(
     makeRequest: () => inertRequest,
     env,
   });
+  gate.expose(registered);
+  return connect(server);
+}
+
+/** Connect a skills-aware client to `server`. */
+async function connect(server: McpServer): Promise<Live> {
   const client = new Client({ name: 'skills-test-client', version: '0.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
@@ -177,22 +187,32 @@ test('gating: a skill is served only when every tool it names is exposed', async
 });
 
 test('gatedSkillSource answers unknown URIs with undefined', async () => {
-  const source = gatedSkillSource(
-    allTools.map((spec) => spec.name),
-    bundledSkills,
-  );
+  const source = gatedSkillSource(() => allTools.map((spec) => spec.name), bundledSkills);
   const ctx = {} as Parameters<typeof source.get>[1];
   assert.equal(await source.get('skill://nope/SKILL.md', ctx), undefined);
   assert.equal(await source.read('skill://nope/SKILL.md', ctx), undefined);
   assert.equal((await source.read(WEEKLY, ctx))?.mimeType, 'text/markdown');
 });
 
-test('attachSkills is a no-op on a server stub and refuses a second attach', () => {
-  const stub = { registerTool() {} } as unknown as McpServer;
-  assert.doesNotThrow(() => attachSkills(stub, []));
-  const server = new McpServer({ name: 'instagram-mcp-ai-test', version: '0.0.0' });
-  attachSkills(server, []);
-  assert.throws(() => attachSkills(server, []));
+test('the extension is declared at construction but serves nothing until expose()', async () => {
+  const gate = createServerSkills();
+  const l = await connect(
+    new McpServer(
+      { name: 'instagram-mcp-ai-test', version: '0.0.0' },
+      { extensions: [gate.extension] },
+    ),
+  );
+  try {
+    assert.equal(l.skills.supported, true);
+    assert.deepEqual((await l.skills.list()).skills, []);
+    gate.expose(allTools.map((spec) => spec.name));
+    assert.deepEqual(
+      (await l.skills.list()).skills.map((s) => s.uri),
+      ALL,
+    );
+  } finally {
+    await l.close();
+  }
 });
 
 test('loadBundledSkills reads nested files and rejects an invalid skill strictly', async () => {

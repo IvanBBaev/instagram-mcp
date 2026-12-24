@@ -28,7 +28,7 @@ export const MAX_CAPTION_CODEPOINTS = 2200;
 export const MAX_HASHTAGS = 30;
 /** Maximum @mentions allowed in a caption. */
 export const MAX_MENTIONS = 20;
-/** Maximum user tags on one feed image (Meta's tagging limit). */
+/** Maximum user tags on one post (Meta's tagging limit). */
 export const MAX_USER_TAGS = 20;
 /** Carousel album bounds (inclusive). */
 export const CAROUSEL_MIN = 2;
@@ -60,7 +60,7 @@ export const trialGraduationSchema = z.enum(TRIAL_GRADUATION_STRATEGIES);
 // --- Zod specs (reused by tool input schemas) -------------------------------
 
 /**
- * A user tag on a feed image: handle plus optional 0–1 relative coordinates.
+ * A user tag on a feed image or a story: handle plus optional 0–1 relative coordinates.
  *
  * `username` takes the same Instagram handle charset discovery enforces
  * ({@link INSTAGRAM_USERNAME_PATTERN}): a leading `@`, a space or a URL is not a
@@ -82,6 +82,13 @@ export const userTagSchema = z.object({
   y: z.number().min(0).max(1).optional(),
 });
 export type UserTag = z.infer<typeof userTagSchema>;
+
+/**
+ * A user tag on a reel: the handle alone. Meta applies `x` / `y` to images and
+ * stories only (CC-PUB-74), so the object is strict: a coordinate is refused by
+ * name instead of being stripped in silence.
+ */
+export const reelUserTagSchema = z.strictObject({ username: userTagSchema.shape.username });
 
 /**
  * The prefix every URL {@link isHttpsUrl} accepts begins with, published as the

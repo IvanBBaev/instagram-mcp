@@ -51,14 +51,21 @@ import {
   assertHttpsUrl,
   httpsUrl,
   imageUrlFormatWarning,
+  reelUserTagSchema,
   userTagSchema,
   MAX_USER_TAGS,
+  type UserTag,
   CAROUSEL_MAX,
   CAROUSEL_MIN,
   type CaptionStats,
 } from '../api/media-spec.js';
 
 // --- Preview helpers --------------------------------------------------------
+
+/** The handles a post will tag: the people the operator approves mentioning (CC-PUB-74). */
+function taggedUsers(tags: readonly UserTag[]): string[] {
+  return tags.map((tag) => tag.username);
+}
 
 /**
  * Longest caption excerpt a preview shows, in code points (CC-PUB-60): the
@@ -312,6 +319,11 @@ const postReelInput = {
   ),
   shareToFeed: z.boolean().optional().describe('Also show the reel in the main feed.'),
   locationId: locationField,
+  userTags: boundedArray(reelUserTagSchema, 0, MAX_USER_TAGS)
+    .optional()
+    .describe(
+      'Users to tag in the reel, at most 20: handles without "@" (letters, digits, "." and "_"). A reel tag has no x/y.',
+    ),
   isAiGenerated: aiGeneratedField,
   trialGraduation: trialGraduationField,
   resumeContainerId: resumeField,
@@ -363,6 +375,7 @@ export async function runPostReel(
     if (caption !== undefined) details.caption = caption;
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
     if (args.trialGraduation !== undefined) details.trial_graduation = args.trialGraduation;
+    if (args.userTags !== undefined) details.tagged_users = taggedUsers(args.userTags);
     return {
       details,
       warnings,
@@ -383,6 +396,7 @@ export async function runPostReel(
       thumbOffset: args.thumbOffset,
       shareToFeed: args.shareToFeed,
       locationId: args.locationId,
+      userTags: args.userTags,
       isAiGenerated: args.isAiGenerated,
       trialGraduation: args.trialGraduation,
     });
@@ -442,6 +456,12 @@ const postStoryInput = {
       'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes ' +
         'a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
     ),
+  userTags: boundedArray(userTagSchema, 0, MAX_USER_TAGS)
+    .optional()
+    .describe(
+      'Users to mention in the story, at most 20: handles without "@" (letters, digits, "." and "_") with optional ' +
+        '0–1 x/y to place the mention.',
+    ),
   isAiGenerated: aiGeneratedField,
   resumeContainerId: resumeField,
   apply: applyField,
@@ -487,6 +507,7 @@ export async function runPostStory(
       media_hosts: mediaHosts([args.imageUrl, args.videoUrl]),
     };
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
+    if (args.userTags !== undefined) details.tagged_users = taggedUsers(args.userTags);
     return { details, warnings, summary: 'Create a story container and publish it' };
   };
 
@@ -496,6 +517,7 @@ export async function runPostStory(
       mediaType: 'STORIES',
       imageUrl: args.imageUrl,
       videoUrl: args.videoUrl,
+      userTags: args.userTags,
       isAiGenerated: args.isAiGenerated,
     });
     return acknowledgedId(r, 'media container', CONTAINER_ID_MISSING);

@@ -1584,7 +1584,11 @@ test('userTags takes at most 20 tags, each a plain Instagram handle (CC-PUB-61)'
   // the write gate. The handle rule is discovery's INSTAGRAM_USERNAME_PATTERN;
   // the 20-tag ceiling is Meta's own per-image limit. x/y stay optional.
   const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ username: `user_${i}` }));
-  for (const name of ['instagram_create_media_container', 'instagram_post_image']) {
+  for (const name of [
+    'instagram_create_media_container',
+    'instagram_post_image',
+    'instagram_post_story',
+  ]) {
     const input = inputOf(name);
     const accepts = (userTags: unknown) => input.safeParse({ userTags }).success;
     assert.equal(accepts([]), true, `${name}: no tags`);
@@ -4361,7 +4365,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           minItems: 0,
           maxItems: 20,
           description:
-            'User tags for a feed image (at most 20): handles without "@" (letters, digits, "." and "_") with optional 0–1 relative x/y coordinates.',
+            'User tags for a feed image, a reel or a story (at most 20): handles without "@" (letters, digits, "." and "_") with optional 0–1 relative x/y coordinates. Instagram applies x/y to images and stories, not to reels.',
         },
         children: {
           type: 'array',
@@ -4634,6 +4638,26 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           pattern: '^[A-Za-z0-9_-]{1,64}$',
           description: 'Instagram location Page id to tag on the post.',
         },
+        userTags: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              username: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 30,
+                pattern: '^[A-Za-z0-9._]{1,30}$',
+              },
+            },
+            required: ['username'],
+            additionalProperties: false,
+          },
+          minItems: 0,
+          maxItems: 20,
+          description:
+            'Users to tag in the reel, at most 20: handles without "@" (letters, digits, "." and "_"). A reel tag has no x/y.',
+        },
         isAiGenerated: {
           type: 'boolean',
           description:
@@ -4687,6 +4711,27 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           pattern: '^ *[Hh][Tt][Tt][Pp][Ss]:\\/\\/',
           description:
             'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
+        },
+        userTags: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              username: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 30,
+                pattern: '^[A-Za-z0-9._]{1,30}$',
+              },
+              x: { type: 'number', minimum: 0, maximum: 1 },
+              y: { type: 'number', minimum: 0, maximum: 1 },
+            },
+            required: ['username'],
+          },
+          minItems: 0,
+          maxItems: 20,
+          description:
+            'Users to mention in the story, at most 20: handles without "@" (letters, digits, "." and "_") with optional 0–1 x/y to place the mention.',
         },
         isAiGenerated: {
           type: 'boolean',
@@ -5359,6 +5404,59 @@ test('post_reel and post_story preview and send the AI label', async () => {
     image_url: 'https://cdn/s.jpg',
     is_ai_generated: true,
   });
+});
+
+test('post_reel takes plain handles as userTags and refuses a coordinate by name (CC-PUB-74)', () => {
+  // Meta applies x/y to images and stories only. A stripped coordinate would let a
+  // caller believe the tag was placed, so the reel schema refuses the key.
+  const input = inputOf('instagram_post_reel');
+  const tags = (n: number) => Array.from({ length: n }, (_, i) => ({ username: `user_${i}` }));
+  assert.equal(input.safeParse({ userTags: tags(20) }).success, true);
+  assert.equal(input.safeParse({ userTags: tags(21) }).success, false);
+  assert.equal(input.safeParse({ userTags: [{ username: '@ana' }] }).success, false);
+  const placed = input.safeParse({ userTags: [{ username: 'ana', x: 0.5, y: 0.5 }] });
+  assert.equal(placed.success, false);
+  assert.match(String(placed.error?.issues[0]?.message), /"x", "y"/);
+});
+
+test('post_reel and post_story preview and send the user tags (CC-PUB-74)', async () => {
+  const reelTags = [{ username: 'ana' }, { username: 'bo.b' }];
+  const reel = publishingReq();
+  const reelArgs = { videoUrl: 'https://cdn/v.mp4', userTags: reelTags };
+  const reelPreview = await runPostReel(reelArgs, makeCtx(reel.req));
+  assert.deepEqual(
+    (reelPreview.structuredContent?.details as Record<string, unknown>).tagged_users,
+    ['ana', 'bo.b'],
+  );
+  assert.equal(reel.calls.length, 0, 'a preview calls nothing');
+  await runPostReel({ ...reelArgs, apply: true }, makeCtx(reel.req));
+  assert.deepEqual(reel.calls.find((c) => c.path === '/999/media')?.body, {
+    media_type: 'REELS',
+    video_url: 'https://cdn/v.mp4',
+    user_tags: JSON.stringify(reelTags),
+  });
+
+  const storyTags = [{ username: 'ana', x: 0.25, y: 0.75 }, { username: 'bo.b' }];
+  for (const [source, media, wire] of [
+    ['image', { imageUrl: 'https://cdn/s.jpg' }, { image_url: 'https://cdn/s.jpg' }],
+    ['video', { videoUrl: 'https://cdn/s.mp4' }, { video_url: 'https://cdn/s.mp4' }],
+  ] as const) {
+    const story = publishingReq();
+    const storyArgs = { ...media, userTags: storyTags };
+    const preview = await runPostStory(storyArgs, makeCtx(story.req));
+    assert.deepEqual(preview.structuredContent?.details, {
+      media_kind: 'story',
+      source,
+      media_hosts: ['cdn'],
+      tagged_users: ['ana', 'bo.b'],
+    });
+    await runPostStory({ ...storyArgs, apply: true }, makeCtx(story.req));
+    assert.deepEqual(story.calls.find((c) => c.path === '/999/media')?.body, {
+      media_type: 'STORIES',
+      ...wire,
+      user_tags: JSON.stringify(storyTags),
+    });
+  }
 });
 
 test('a resume handed the AI label names it as ignored and does not preview it', async () => {

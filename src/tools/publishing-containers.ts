@@ -97,7 +97,8 @@ const createContainerInput = {
   userTags: boundedArray(userTagSchema, 0, MAX_USER_TAGS)
     .optional()
     .describe(
-      'User tags for a feed image (at most 20): handles without "@" (letters, digits, "." and "_") with optional 0–1 relative x/y coordinates.',
+      'User tags for a feed image, a reel or a story (at most 20): handles without "@" (letters, digits, "." and "_") ' +
+        'with optional 0–1 relative x/y coordinates. Instagram applies x/y to images and stories, not to reels.',
     ),
   children: boundedArray(graphObjectId(), CAROUSEL_MIN, CAROUSEL_MAX)
     .optional()

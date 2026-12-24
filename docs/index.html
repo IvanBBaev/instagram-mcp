@@ -824,6 +824,7 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
             <tr><td><code>coverUrl</code> / <code>thumbOffset</code></td><td>string / number</td><td><span class="opt">optional</span></td><td>Cover image URL or thumbnail frame offset.</td></tr>
             <tr><td><code>shareToFeed</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Also share the reel to the feed.</td></tr>
             <tr><td><code>locationId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Location/page id to tag.</td></tr>
+            <tr><td><code>userTags</code></td><td>object[]</td><td><span class="opt">optional</span></td><td>Users to tag in the reel: at most 20, each a plain handle without <code>@</code>.</td></tr>
             <tr><td><code>resumeContainerId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Resume a previously-created container.</td></tr>
             <tr><td><code>apply</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Set <code>true</code> to perform the write; omitted/false previews only.</td></tr>
           </tbody></table></div>
@@ -833,6 +834,7 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
           <div class="tool-params"><table><thead><tr><th>Parameter</th><th>Type</th><th></th><th>Notes</th></tr></thead><tbody>
             <tr><td><code>imageUrl</code></td><td>string</td><td><span class="opt">optional</span></td><td>Public HTTPS image URL (mutually exclusive with <code>videoUrl</code>).</td></tr>
             <tr><td><code>videoUrl</code></td><td>string</td><td><span class="opt">optional</span></td><td>Public HTTPS video URL (mutually exclusive with <code>imageUrl</code>).</td></tr>
+            <tr><td><code>userTags</code></td><td>object[]</td><td><span class="opt">optional</span></td><td>Users to mention in the story: at most 20, each a plain handle without <code>@</code>, with optional <code>x</code>/<code>y</code>.</td></tr>
             <tr><td><code>resumeContainerId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Resume a previously-created container.</td></tr>
             <tr><td><code>apply</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Set <code>true</code> to perform the write; omitted/false previews only.</td></tr>
           </tbody></table></div>

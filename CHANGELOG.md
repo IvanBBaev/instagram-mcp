@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `fb-login` profile, is requested alone and without `timeframe`, and also takes
   `breakdown: "age,gender"`. `timeframe` is now optional in the tool's schema;
   the other two metrics still require it and are refused without it.
+- `instagram_post_story` and `instagram_post_reel` take `userTags`: at most 20
+  plain handles, listed as `tagged_users` in the preview (CC-PUB-74). A story
+  tag takes optional `x` / `y`; a reel tag has none, and one is refused.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

@@ -488,7 +488,7 @@ and re-issuing the verdict there.
 - Webhook receiver for real-time comments/DMs (needs public endpoint).
 - Operator-storage upload helper (S3 etc.) easing the public-URL constraint —
   would add `rupload.facebook.com`-class hosts to the allowlist only then.
-- Product tagging / shopping, collab posts, boosting — niche until requested.
+- Product tagging / shopping, boosting — niche until requested.
 
 ## Open-question register (tracked; blocking their phase, not the project)
 

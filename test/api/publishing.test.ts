@@ -415,6 +415,8 @@ test('createMediaContainer sends every supported field on one request', async ()
     // false, not true: an explicit "not AI-generated" must reach Graph too.
     isAiGenerated: false,
     trialGraduation: 'SS_PERFORMANCE',
+    collaborators: ['ana', 'bo.b'],
+    audioName: 'My sound',
   });
 
   assert.deepEqual(calls, [
@@ -436,6 +438,8 @@ test('createMediaContainer sends every supported field on one request', async ()
         children: 'c1,c2',
         user_tags: JSON.stringify(tags),
         trial_params: '{"graduation_strategy":"SS_PERFORMANCE"}',
+        collaborators: '["ana","bo.b"]',
+        audio_name: 'My sound',
       },
     },
   ]);

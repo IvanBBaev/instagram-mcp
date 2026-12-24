@@ -21,7 +21,9 @@ import { runComposite, type FreshPost } from './publish-flow.js';
 import {
   applyField,
   aiGeneratedField,
+  audioNameField,
   captionField,
+  collaboratorsField,
   CONTAINER_ID_MISSING,
   igIdOf,
   locationField,
@@ -128,6 +130,7 @@ const postImageInput = {
     .describe(
       'User tags for a single feed image (not carousels), at most 20: handles without "@" (letters, digits, "." and "_") with optional 0–1 x/y.',
     ),
+  collaborators: collaboratorsField,
   isAiGenerated: aiGeneratedField,
   resumeContainerId: resumeField,
   apply: applyField,
@@ -212,6 +215,7 @@ export async function runPostImage(
     };
     if (caption !== undefined) details.caption = caption;
     if (args.altTexts !== undefined) details.alt_texts = args.altTexts.map(previewExcerpt);
+    if (args.collaborators !== undefined) details.collaborators = args.collaborators;
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
     return {
       details,
@@ -231,6 +235,7 @@ export async function runPostImage(
         childAltTexts: args.altTexts,
         caption: args.caption,
         locationId: args.locationId,
+        collaborators: args.collaborators,
         isAiGenerated: args.isAiGenerated,
       });
       return acknowledgedId(
@@ -257,6 +262,7 @@ export async function runPostImage(
       caption: args.caption,
       locationId: args.locationId,
       userTags: args.userTags,
+      collaborators: args.collaborators,
       isAiGenerated: args.isAiGenerated,
     });
     return acknowledgedId(container, 'media container', CONTAINER_ID_MISSING);
@@ -324,8 +330,10 @@ const postReelInput = {
     .describe(
       'Users to tag in the reel, at most 20: handles without "@" (letters, digits, "." and "_"). A reel tag has no x/y.',
     ),
+  collaborators: collaboratorsField,
   isAiGenerated: aiGeneratedField,
   trialGraduation: trialGraduationField,
+  audioName: audioNameField,
   resumeContainerId: resumeField,
   apply: applyField,
 };
@@ -376,6 +384,8 @@ export async function runPostReel(
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
     if (args.trialGraduation !== undefined) details.trial_graduation = args.trialGraduation;
     if (args.userTags !== undefined) details.tagged_users = taggedUsers(args.userTags);
+    if (args.collaborators !== undefined) details.collaborators = args.collaborators;
+    if (args.audioName !== undefined) details.audio_name = previewExcerpt(args.audioName);
     return {
       details,
       warnings,
@@ -397,8 +407,10 @@ export async function runPostReel(
       shareToFeed: args.shareToFeed,
       locationId: args.locationId,
       userTags: args.userTags,
+      collaborators: args.collaborators,
       isAiGenerated: args.isAiGenerated,
       trialGraduation: args.trialGraduation,
+      audioName: args.audioName,
     });
     return acknowledgedId(r, 'media container', CONTAINER_ID_MISSING);
   };

@@ -74,6 +74,8 @@ export interface CreateContainerParams {
   caption?: string;
   locationId?: string;
   userTags?: UserTag[];
+  /** Up to 3 handles added as collaborators (feed image, reel, carousel album). */
+  collaborators?: string[];
   /** Carousel album: 2–20 child container ids (validated at the tool layer). */
   children?: string[];
   /** Reels cover image URL. */
@@ -88,13 +90,15 @@ export interface CreateContainerParams {
   isAiGenerated?: boolean;
   /** Reels: publish as a trial reel graduated by this strategy. */
   trialGraduation?: TrialGraduationStrategy;
+  /** Reels: the name of the reel's audio. */
+  audioName?: string;
 }
 
 /**
  * `POST /{ig-id}/media` — create a media container. Returns its id. A feed image
  * intentionally omits `media_type`. Structured fields are serialized the way
- * Graph expects: `children` as a comma-separated list, `user_tags` and
- * `trial_params` as JSON.
+ * Graph expects: `children` as a comma-separated list, `user_tags`,
+ * `collaborators` and `trial_params` as JSON.
  */
 export async function createMediaContainer(
   req: IgRequestFn,
@@ -122,6 +126,8 @@ export async function createMediaContainer(
   if (params.isAiGenerated !== undefined) p.is_ai_generated = params.isAiGenerated;
   if (params.children !== undefined) p.children = params.children.join(',');
   if (params.userTags !== undefined) p.user_tags = JSON.stringify(params.userTags);
+  if (params.collaborators !== undefined) p.collaborators = JSON.stringify(params.collaborators);
+  if (params.audioName !== undefined) p.audio_name = params.audioName;
   if (params.trialGraduation !== undefined)
     p.trial_params = JSON.stringify({ graduation_strategy: params.trialGraduation });
 
@@ -194,8 +200,9 @@ function carouselAbortError(err: unknown, step: string, orphaned: string[]): Ins
  *
  * `childAltTexts`, when given, is index-aligned with `childImageUrls` and each
  * entry goes on its own child — Graph takes alt text per image, never on the
- * album (the tool layer checks the lengths match). `isAiGenerated` is the
- * opposite: it labels the album only, since Graph refuses it on a child.
+ * album (the tool layer checks the lengths match). `isAiGenerated` and
+ * `collaborators` are the opposite: they go on the album only — Graph refuses
+ * the label on a child, and collaborators belong to the post, not to one image.
  *
  * Each child's acknowledgement is checked HERE, not left to the tool layer the
  * way the album's is: a child id is consumed immediately, as an element of the
@@ -212,6 +219,7 @@ export async function createCarouselContainer(
     childAltTexts?: string[];
     caption?: string;
     locationId?: string;
+    collaborators?: string[];
     isAiGenerated?: boolean;
   },
 ): Promise<{ id: string; childIds: string[] }> {
@@ -245,6 +253,7 @@ export async function createCarouselContainer(
       children: childIds,
       caption: params.caption,
       locationId: params.locationId,
+      collaborators: params.collaborators,
       isAiGenerated: params.isAiGenerated,
     });
     return { id: album.id, childIds };

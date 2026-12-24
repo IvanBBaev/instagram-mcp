@@ -782,6 +782,8 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
             <tr><td><code>children</code></td><td>string[]</td><td><span class="opt">optional</span></td><td>2–20 carousel-item container ids.</td></tr>
             <tr><td><code>locationId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Page/location id to tag.</td></tr>
             <tr><td><code>userTags</code></td><td>object[]</td><td><span class="opt">optional</span></td><td>Users to tag in the media: at most 20, each a plain handle without <code>@</code>.</td></tr>
+            <tr><td><code>collaborators</code></td><td>string[]</td><td><span class="opt">optional</span></td><td>1–3 plain handles without <code>@</code> to add as collaborators. Feed images, reels and carousel albums only.</td></tr>
+            <tr><td><code>audioName</code></td><td>string</td><td><span class="opt">optional</span></td><td>Name of the reel's audio (reels only). Instagram allows one rename.</td></tr>
             <tr><td><code>coverUrl</code> / <code>thumbOffset</code></td><td>string / number</td><td><span class="opt">optional</span></td><td>Reel cover image or thumbnail frame offset.</td></tr>
             <tr><td><code>shareToFeed</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Also share a reel to the main feed.</td></tr>
             <tr><td><code>isCarouselItem</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Mark this container as a carousel child.</td></tr>
@@ -812,6 +814,7 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
             <tr><td><code>caption</code></td><td>string</td><td><span class="opt">optional</span></td><td>≤2200 chars, ≤30 hashtags, ≤20 mentions.</td></tr>
             <tr><td><code>locationId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Location/page id to tag.</td></tr>
             <tr><td><code>userTags</code></td><td>object[]</td><td><span class="opt">optional</span></td><td>Users to tag on a single image: at most 20, each a plain handle without <code>@</code>.</td></tr>
+            <tr><td><code>collaborators</code></td><td>string[]</td><td><span class="opt">optional</span></td><td>1–3 plain handles without <code>@</code> to add as collaborators. A carousel carries them on the album.</td></tr>
             <tr><td><code>resumeContainerId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Resume a previously-created container instead of rebuilding.</td></tr>
             <tr><td><code>apply</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Set <code>true</code> to perform the write; omitted/false previews only.</td></tr>
           </tbody></table></div>
@@ -825,6 +828,8 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
             <tr><td><code>shareToFeed</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Also share the reel to the feed.</td></tr>
             <tr><td><code>locationId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Location/page id to tag.</td></tr>
             <tr><td><code>userTags</code></td><td>object[]</td><td><span class="opt">optional</span></td><td>Users to tag in the reel: at most 20, each a plain handle without <code>@</code>.</td></tr>
+            <tr><td><code>collaborators</code></td><td>string[]</td><td><span class="opt">optional</span></td><td>1–3 plain handles without <code>@</code> to add as collaborators.</td></tr>
+            <tr><td><code>audioName</code></td><td>string</td><td><span class="opt">optional</span></td><td>Name of the reel's audio. Instagram allows one rename.</td></tr>
             <tr><td><code>resumeContainerId</code></td><td>string</td><td><span class="opt">optional</span></td><td>Resume a previously-created container.</td></tr>
             <tr><td><code>apply</code></td><td>boolean</td><td><span class="opt">optional</span></td><td>Set <code>true</code> to perform the write; omitted/false previews only.</td></tr>
           </tbody></table></div>

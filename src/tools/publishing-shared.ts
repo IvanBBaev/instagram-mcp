@@ -8,9 +8,10 @@
  * Import boundary: `api/*` + `mcp/*` only; never `core/http`.
  */
 import { z } from 'zod';
+import { boundedArray } from './arrays.js';
 import { graphObjectId } from './ids.js';
 import type { ToolContext } from '../mcp/define.js';
-import { trialGraduationSchema } from '../api/media-spec.js';
+import { MAX_COLLABORATORS, trialGraduationSchema, userTagSchema } from '../api/media-spec.js';
 
 // --- Shared input fields ----------------------------------------------------
 
@@ -27,7 +28,8 @@ import { trialGraduationSchema } from '../api/media-spec.js';
 //     carousel child are `graphObjectId()` — 1-64 characters of `[A-Za-z0-9_-]`,
 //     so `''` is refused and no id can carry whitespace, which is equally why
 //     wrapping one in `.trim()` on the way out is a no-op;
-//   - `children` and `userTags` are arrays, and every array is truthy;
+//   - `audioName` must contain a non-space character, so `''` is refused;
+//   - `children`, `userTags` and `collaborators` are arrays, and every array is truthy;
 //     `.optional()` admits `undefined`, never `null`;
 //   - `imageUrlFormatWarning` returns either `undefined` or a full sentence, so
 //     `if (w !== undefined)` and `if (w)` are the same test on its result.
@@ -84,6 +86,25 @@ export const trialGraduationField = trialGraduationSchema
     'Reels only: publish as a trial reel, shown to non-followers first (sent as trial_params). ' +
       'MANUAL graduates it to followers from the Instagram app; SS_PERFORMANCE graduates it ' +
       'automatically if it performs well. Omit for a regular reel.',
+  );
+
+// Collaborators (CC-PUB-75): "For Feed image, Reels and Carousels only. A list of
+// up to 3 instagram usernames … Not supported for Stories", so post_story does
+// not declare the field and the container tool refuses it on STORIES.
+export const collaboratorsField = boundedArray(userTagSchema.shape.username, 1, MAX_COLLABORATORS)
+  .optional()
+  .describe(
+    'Accounts to add as collaborators on the post, 1–3 handles without "@" (letters, digits, "." and ' +
+      '"_"). Feed images, reels and carousel albums only; Instagram does not support them on stories.',
+  );
+
+export const audioNameField = z
+  .string()
+  .regex(/\S/, { message: 'audioName must contain a non-space character.' })
+  .optional()
+  .describe(
+    "Reels only: the name of the reel's audio (sent as audio_name). Instagram lets it be renamed only " +
+      'once, here or later from the audio page.',
   );
 
 export const resumeField = graphObjectId()

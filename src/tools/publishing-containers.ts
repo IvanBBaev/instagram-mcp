@@ -22,7 +22,9 @@ import { partialPublishFields, publishIdMissing } from './publish-flow.js';
 import {
   applyField,
   aiGeneratedField,
+  audioNameField,
   captionField,
+  collaboratorsField,
   CONTAINER_ID_MISSING,
   igIdOf,
   locationField,
@@ -100,6 +102,7 @@ const createContainerInput = {
       'User tags for a feed image, a reel or a story (at most 20): handles without "@" (letters, digits, "." and "_") ' +
         'with optional 0–1 relative x/y coordinates. Instagram applies x/y to images and stories, not to reels.',
     ),
+  collaborators: collaboratorsField,
   children: boundedArray(graphObjectId(), CAROUSEL_MIN, CAROUSEL_MAX)
     .optional()
     .describe(
@@ -122,6 +125,7 @@ const createContainerInput = {
     ),
   isAiGenerated: aiGeneratedField,
   trialGraduation: trialGraduationField,
+  audioName: audioNameField,
   apply: applyField,
 };
 
@@ -231,6 +235,25 @@ const createMediaContainerTool = defineTool({
         { kind: 'validation' },
       );
     }
+    // audio_name is "For Reels only"; collaborators are "Not supported for
+    // Stories", and a carousel carries them on the album (CC-PUB-75).
+    if (args.audioName !== undefined && args.mediaType !== 'REELS') {
+      throw new InstagramError(
+        'audioName applies to a REELS container only: Instagram takes audio_name for reels and ' +
+          'nothing else.',
+        { kind: 'validation' },
+      );
+    }
+    if (
+      args.collaborators !== undefined &&
+      (args.mediaType === 'STORIES' || args.isCarouselItem === true)
+    ) {
+      throw new InstagramError(
+        'collaborators apply to a feed image, a reel or a CAROUSEL album: Instagram does not support ' +
+          'them on stories, and a carousel takes them on the album container, not on a child.',
+        { kind: 'validation' },
+      );
+    }
 
     // EVERY still-image URL this container can carry is hinted, in argument
     // order: `imageUrl` (feed image or carousel child) and `coverUrl` (a reel
@@ -260,6 +283,8 @@ const createMediaContainerTool = defineTool({
     if (args.altText !== undefined) details.alt_text = previewExcerpt(args.altText);
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
     if (args.trialGraduation !== undefined) details.trial_graduation = args.trialGraduation;
+    if (args.collaborators !== undefined) details.collaborators = args.collaborators;
+    if (args.audioName !== undefined) details.audio_name = previewExcerpt(args.audioName);
     if (warnings.length > 0) details.warnings = warnings;
 
     const intent: WriteIntent = {
@@ -278,6 +303,7 @@ const createMediaContainerTool = defineTool({
         caption: args.caption,
         locationId: args.locationId,
         userTags: args.userTags,
+        collaborators: args.collaborators,
         children: args.children,
         coverUrl: args.coverUrl,
         thumbOffset: args.thumbOffset,
@@ -285,6 +311,7 @@ const createMediaContainerTool = defineTool({
         isCarouselItem: args.isCarouselItem,
         isAiGenerated: args.isAiGenerated,
         trialGraduation: args.trialGraduation,
+        audioName: args.audioName,
       });
       const containerId = acknowledgedId(r, 'media container', CONTAINER_ID_MISSING);
       const payload: Record<string, unknown> = { status: 'created', container_id: containerId };

@@ -30,6 +30,8 @@ export const MAX_HASHTAGS = 30;
 export const MAX_MENTIONS = 20;
 /** Maximum user tags on one post (Meta's tagging limit). */
 export const MAX_USER_TAGS = 20;
+/** Maximum collaborators on one post (Meta's `collaborators` field, CC-PUB-75). */
+export const MAX_COLLABORATORS = 3;
 /** Carousel album bounds (inclusive). */
 export const CAROUSEL_MIN = 2;
 export const CAROUSEL_MAX = 20;

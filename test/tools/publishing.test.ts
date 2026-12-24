@@ -2419,6 +2419,7 @@ test('the declared input and output vocabularies are exactly these fields', () =
     'caption',
     'locationId',
     'userTags',
+    'collaborators',
     'children',
     'coverUrl',
     'thumbOffset',
@@ -2426,6 +2427,7 @@ test('the declared input and output vocabularies are exactly these fields', () =
     'isCarouselItem',
     'isAiGenerated',
     'trialGraduation',
+    'audioName',
     'apply',
   ]);
   assert.deepEqual(Object.keys(tool('instagram_post_image').input), [
@@ -2434,6 +2436,7 @@ test('the declared input and output vocabularies are exactly these fields', () =
     'caption',
     'locationId',
     'userTags',
+    'collaborators',
     'isAiGenerated',
     'resumeContainerId',
     'apply',
@@ -4367,6 +4370,19 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           description:
             'User tags for a feed image, a reel or a story (at most 20): handles without "@" (letters, digits, "." and "_") with optional 0–1 relative x/y coordinates. Instagram applies x/y to images and stories, not to reels.',
         },
+        collaborators: {
+          type: 'array',
+          items: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 30,
+            pattern: '^[A-Za-z0-9._]{1,30}$',
+          },
+          minItems: 1,
+          maxItems: 3,
+          description:
+            'Accounts to add as collaborators on the post, 1–3 handles without "@" (letters, digits, "." and "_"). Feed images, reels and carousel albums only; Instagram does not support them on stories.',
+        },
         children: {
           type: 'array',
           items: { type: 'string', minLength: 1, pattern: '^[A-Za-z0-9_-]{1,64}$' },
@@ -4406,6 +4422,12 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           enum: ['MANUAL', 'SS_PERFORMANCE'],
           description:
             'Reels only: publish as a trial reel, shown to non-followers first (sent as trial_params). MANUAL graduates it to followers from the Instagram app; SS_PERFORMANCE graduates it automatically if it performs well. Omit for a regular reel.',
+        },
+        audioName: {
+          type: 'string',
+          pattern: '\\S',
+          description:
+            "Reels only: the name of the reel's audio (sent as audio_name). Instagram lets it be renamed only once, here or later from the audio page.",
         },
         apply: {
           type: 'boolean',
@@ -4570,6 +4592,19 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           description:
             'User tags for a single feed image (not carousels), at most 20: handles without "@" (letters, digits, "." and "_") with optional 0–1 x/y.',
         },
+        collaborators: {
+          type: 'array',
+          items: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 30,
+            pattern: '^[A-Za-z0-9._]{1,30}$',
+          },
+          minItems: 1,
+          maxItems: 3,
+          description:
+            'Accounts to add as collaborators on the post, 1–3 handles without "@" (letters, digits, "." and "_"). Feed images, reels and carousel albums only; Instagram does not support them on stories.',
+        },
         isAiGenerated: {
           type: 'boolean',
           description:
@@ -4658,6 +4693,19 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           description:
             'Users to tag in the reel, at most 20: handles without "@" (letters, digits, "." and "_"). A reel tag has no x/y.',
         },
+        collaborators: {
+          type: 'array',
+          items: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 30,
+            pattern: '^[A-Za-z0-9._]{1,30}$',
+          },
+          minItems: 1,
+          maxItems: 3,
+          description:
+            'Accounts to add as collaborators on the post, 1–3 handles without "@" (letters, digits, "." and "_"). Feed images, reels and carousel albums only; Instagram does not support them on stories.',
+        },
         isAiGenerated: {
           type: 'boolean',
           description:
@@ -4668,6 +4716,12 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           enum: ['MANUAL', 'SS_PERFORMANCE'],
           description:
             'Reels only: publish as a trial reel, shown to non-followers first (sent as trial_params). MANUAL graduates it to followers from the Instagram app; SS_PERFORMANCE graduates it automatically if it performs well. Omit for a regular reel.',
+        },
+        audioName: {
+          type: 'string',
+          pattern: '\\S',
+          description:
+            "Reels only: the name of the reel's audio (sent as audio_name). Instagram lets it be renamed only once, here or later from the audio page.",
         },
         resumeContainerId: {
           type: 'string',
@@ -5470,6 +5524,160 @@ test('a resume handed the AI label names it as ignored and does not preview it',
     const details = res.structuredContent?.details as Record<string, unknown>;
     assert.equal(details.ai_generated, undefined, kind);
     assert.match(String((details.warnings as string[])[0]), /ignored.*: isAiGenerated\.$/, kind);
+  }
+});
+
+// --- collaborators and the reel audio name (CC-PUB-75) -------------------------
+
+test('collaborators take 1 to 3 plain handles, and post_story takes none (CC-PUB-75)', () => {
+  for (const name of [
+    'instagram_create_media_container',
+    'instagram_post_image',
+    'instagram_post_reel',
+  ]) {
+    const input = inputOf(name);
+    const ok = (collaborators: unknown) => input.safeParse({ collaborators }).success;
+    assert.equal(ok(['ana']), true, name);
+    assert.equal(ok(['ana', 'bo.b', 'c_3']), true, name);
+    assert.equal(ok(['ana', 'bo.b', 'c_3', 'dan']), false, name);
+    assert.equal(ok([]), false, name);
+    assert.equal(ok(['@ana']), false, name);
+  }
+  for (const name of ['instagram_create_media_container', 'instagram_post_reel']) {
+    const input = inputOf(name);
+    assert.equal(input.safeParse({ audioName: 'My sound' }).success, true, name);
+    assert.equal(input.safeParse({ audioName: '  ' }).success, false, name);
+  }
+  const story = Object.keys(tool('instagram_post_story').input);
+  assert.equal(story.includes('collaborators') || story.includes('audioName'), false);
+  assert.equal('audioName' in tool('instagram_post_image').input, false);
+});
+
+test('post_image and post_reel preview and send the collaborators (CC-PUB-75)', async () => {
+  const collaborators = ['ana', 'bo.b'];
+  const wire = '["ana","bo.b"]';
+
+  const image = publishingReq();
+  const imageArgs = { imageUrls: ['https://cdn/1.jpg'], collaborators };
+  const imagePreview = await runPostImage(imageArgs, makeCtx(image.req));
+  assert.deepEqual(
+    (imagePreview.structuredContent?.details as Record<string, unknown>).collaborators,
+    collaborators,
+  );
+  assert.equal(image.calls.length, 0, 'a preview calls nothing');
+  await runPostImage({ ...imageArgs, apply: true }, makeCtx(image.req));
+  assert.deepEqual(image.calls.find((c) => c.path === '/999/media')?.body, {
+    image_url: 'https://cdn/1.jpg',
+    collaborators: wire,
+  });
+
+  // An album carries them itself: a child is one image, not the post.
+  const album = publishingReq();
+  await runPostImage(
+    { imageUrls: ['https://cdn/1.jpg', 'https://cdn/2.jpg'], collaborators, apply: true },
+    makeCtx(album.req),
+  );
+  assert.deepEqual(
+    album.calls.filter((c) => c.path === '/999/media').map((c) => c.body?.collaborators),
+    [undefined, undefined, wire],
+  );
+
+  const reel = publishingReq();
+  const reelArgs = { videoUrl: 'https://cdn/v.mp4', collaborators, audioName: 'My sound' };
+  const reelPreview = await runPostReel(reelArgs, makeCtx(reel.req));
+  const details = reelPreview.structuredContent?.details as Record<string, unknown>;
+  assert.deepEqual(details.collaborators, collaborators);
+  assert.equal(details.audio_name, 'My sound');
+  await runPostReel({ ...reelArgs, apply: true }, makeCtx(reel.req));
+  assert.deepEqual(reel.calls.find((c) => c.path === '/999/media')?.body, {
+    media_type: 'REELS',
+    video_url: 'https://cdn/v.mp4',
+    collaborators: wire,
+    audio_name: 'My sound',
+  });
+});
+
+test('create_media_container sends collaborators and audioName, and refuses them where Meta does (CC-PUB-75)', async () => {
+  const { req, calls } = fakeReq(() => ({ id: 'C1' }));
+  const run = async (args: Record<string, unknown>) =>
+    tool('instagram_create_media_container').handler(args, makeCtx(req));
+  const reel = {
+    mediaType: 'REELS',
+    videoUrl: 'https://cdn/v.mp4',
+    collaborators: ['ana'],
+    audioName: 'My sound',
+  };
+  assert.deepEqual((await run(reel)).structuredContent?.details, {
+    media_type: 'REELS',
+    collaborators: ['ana'],
+    audio_name: 'My sound',
+  });
+  for (const args of [
+    { mediaType: 'STORIES', imageUrl: 'https://cdn/s.jpg', collaborators: ['ana'], apply: true },
+    { isCarouselItem: true, imageUrl: 'https://cdn/1.jpg', collaborators: ['ana'], apply: true },
+  ]) {
+    await assert.rejects(run(args), (err: unknown) => {
+      assert.ok(err instanceof InstagramError);
+      assert.equal(err.kind, 'validation');
+      assert.equal(
+        err.message,
+        'collaborators apply to a feed image, a reel or a CAROUSEL album: Instagram does not support ' +
+          'them on stories, and a carousel takes them on the album container, not on a child.',
+      );
+      return true;
+    });
+  }
+  for (const args of [
+    { imageUrl: 'https://cdn/1.jpg', audioName: 'x', apply: true },
+    { mediaType: 'STORIES', videoUrl: 'https://cdn/s.mp4', audioName: 'x', apply: true },
+  ]) {
+    await assert.rejects(run(args), (err: unknown) => {
+      assert.ok(err instanceof InstagramError);
+      assert.equal(err.kind, 'validation');
+      assert.equal(
+        err.message,
+        'audioName applies to a REELS container only: Instagram takes audio_name for reels and ' +
+          'nothing else.',
+      );
+      return true;
+    });
+  }
+  assert.equal(calls.length, 0, 'a preview and a refusal call nothing');
+
+  await run({ ...reel, apply: true });
+  assert.deepEqual(calls[0]?.body, {
+    media_type: 'REELS',
+    video_url: 'https://cdn/v.mp4',
+    collaborators: '["ana"]',
+    audio_name: 'My sound',
+  });
+  await run({
+    mediaType: 'CAROUSEL',
+    children: ['c1', 'c2'],
+    collaborators: ['ana'],
+    apply: true,
+  });
+  assert.equal(calls[1]?.body?.collaborators, '["ana"]');
+});
+
+test('a resume handed collaborators or an audio name names them as ignored (CC-PUB-75)', async () => {
+  const { req } = publishingReq();
+  const image = await runPostImage(
+    { resumeContainerId: 'R-1', collaborators: ['ana'] },
+    makeCtx(req),
+  );
+  const reel = await runPostReel(
+    { resumeContainerId: 'R-2', collaborators: ['ana'], audioName: 'x' },
+    makeCtx(req),
+  );
+  for (const [res, names] of [
+    [image, /ignored.*: collaborators\.$/],
+    [reel, /ignored.*: collaborators, audioName\.$/],
+  ] as const) {
+    const details = res.structuredContent?.details as Record<string, unknown>;
+    assert.equal(details.collaborators, undefined);
+    assert.equal(details.audio_name, undefined);
+    assert.match(String((details.warnings as string[])[0]), names);
   }
 });
 

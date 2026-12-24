@@ -2,7 +2,7 @@
  * Insights domain (Layer 1). Read-only account + media insights, built on the
  * post-2025-01-08 metric set (views-centric; `impressions`/`video_views` are
  * gone; `profile_views`/`website_clicks` lost only their time series and are
- * not offered, CC-INS-42). Pure functions over the
+ * offered as totals, CC-INS-42 and CC-INS-45). Pure functions over the
  * injected {@link IgRequestFn} seam — no `core/http`/`core/auth` imports.
  *
  * This file is the fetch code. The metric catalogue — vocabularies, defaults,
@@ -38,10 +38,13 @@ import {
   ACCOUNT_BREAKDOWN_METRICS,
   DEFAULT_ACCOUNT_METRICS,
   DEFAULT_MEDIA_METRICS,
+  DEFAULT_TIME_SERIES_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_DEFAULT_METRICS_BY_TYPE,
   RETENTION_DAYS,
-  TIME_SERIES_ACCOUNT_METRICS,
+  VIEWERS_RETENTION_DAYS,
+  validateAccountMetricType,
+  validateAccountMetricsForPath,
   validateBreakdownMetrics,
   validateMediaMetrics,
   validateDemographicTimeframe,
@@ -62,8 +65,6 @@ import type {
 // The catalogue is part of this module's surface: importers name its
 // vocabularies, types and checks through `api/insights.js`.
 export * from './insights-catalogue.js';
-
-const RETENTION_SECONDS = RETENTION_DAYS * 24 * 60 * 60;
 
 // --- Graph insights wire shapes --------------------------------------------
 
@@ -293,7 +294,7 @@ function withMissing<T extends { missingMetrics?: string[]; note?: string }>(
 export interface AccountInsightsParams {
   /** Resolved IG professional-account id (`ctx.profile.accountId`). */
   accountId?: string;
-  /** Defaults to the full {@link ACCOUNT_METRICS} set when omitted. */
+  /** Defaults to {@link DEFAULT_ACCOUNT_METRICS} when omitted. */
   metrics?: readonly AccountMetric[];
   period?: AccountPeriod;
   metricType?: MetricType;
@@ -306,8 +307,13 @@ export interface AccountInsightsParams {
   since?: number;
   /** Range end as a Unix timestamp in **seconds**. */
   until?: number;
-  /** Epoch **milliseconds** "now" for the 90-day retention clamp (from the clock). */
+  /** Epoch **milliseconds** "now" for the retention clamp (from the clock). */
   nowMs?: number;
+  /**
+   * The profile's auth path (`ctx.profile.authPath`), which gates
+   * {@link FB_LOGIN_ACCOUNT_METRICS}; an omitted path is treated as Path A.
+   */
+  authPath?: AuthPath;
 }
 
 /** The effective time window applied to an account-insights request. */
@@ -362,23 +368,21 @@ export async function getAccountInsights(
       (breakdown !== undefined
         ? ACCOUNT_BREAKDOWN_METRICS[breakdown]
         : metricType === 'time_series'
-          ? TIME_SERIES_ACCOUNT_METRICS
+          ? DEFAULT_TIME_SERIES_METRICS
           : DEFAULT_ACCOUNT_METRICS),
   );
   if (breakdown !== undefined) {
     validateBreakdownMetrics(metrics, breakdown, ACCOUNT_BREAKDOWN_METRICS[breakdown]);
   }
-  // CC-INS-25: only `reach` is served as a time series. The whole request
-  // would otherwise be spent and rejected by Graph for the other metrics in it.
-  if (metricType === 'time_series') {
-    const invalid = metrics.filter((m) => !TIME_SERIES_ACCOUNT_METRICS.includes(m));
-    if (invalid.length > 0) {
-      throw new InstagramError(
-        `Metric(s) ${invalid.join(', ')} are not available with metric_type time_series. Instagram serves a time series only for: ${TIME_SERIES_ACCOUNT_METRICS.join(', ')}. Request the other metrics with metric_type total_value.`,
-        { kind: 'validation' },
-      );
-    }
-  }
+  // CC-INS-25 / CC-INS-45: a metric Meta does not serve with this metric_type or
+  // on this auth path fails the whole request, so it is refused first.
+  validateAccountMetricType(metrics, metricType);
+  validateAccountMetricsForPath(metrics, params.authPath);
+  // CC-INS-45: `viewers` alone is kept for longer; one other metric in the
+  // request brings the common window back.
+  const retentionDays = metrics.every((m) => m === 'viewers')
+    ? VIEWERS_RETENTION_DAYS
+    : RETENTION_DAYS;
   const notes: string[] = [];
 
   let since = params.since;
@@ -419,14 +423,14 @@ export async function getAccountInsights(
     // `Math.floor` is load-bearing: `nowMs` is wall-clock milliseconds, so a
     // plain division yields a fractional epoch that would be clamped INTO
     // `window.since` and serialised into the query string as `1699...5`.
-    const floor = Math.floor(params.nowMs / 1000) - RETENTION_SECONDS;
+    const floor = Math.floor(params.nowMs / 1000) - retentionDays * 24 * 60 * 60;
     // The END of the window decides whether anything is left to fetch: if
     // `until` is already older than the floor, the range holds no retained data
     // whatever `since` says — including the `since`-less "everything up to
     // <date>" shape, which Graph would answer with a silent empty result.
     if (until !== undefined && until < floor) {
       throw new InstagramError(
-        `Requested insights window is entirely outside the ${RETENTION_DAYS}-day retention limit. Account metrics are only available for the last ${RETENTION_DAYS} days.`,
+        `Requested insights window is entirely outside the ${retentionDays}-day retention limit. ${retentionDays === RETENTION_DAYS ? 'Account metrics are' : 'viewers is'} only available for the last ${retentionDays} days.`,
         { kind: 'validation' },
       );
     }
@@ -434,7 +438,7 @@ export async function getAccountInsights(
       since = floor;
       clamped = true;
       notes.push(
-        `\`since\` was clamped to the ${RETENTION_DAYS}-day retention floor; data older than that is not retained by Meta.`,
+        `\`since\` was clamped to the ${retentionDays}-day retention floor; data older than that is not retained by Meta.`,
       );
     }
   }

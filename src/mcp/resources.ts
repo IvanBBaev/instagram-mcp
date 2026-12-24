@@ -44,6 +44,7 @@ import {
   DEMOGRAPHIC_BREAKDOWNS,
   DEMOGRAPHIC_METRICS,
   DEMOGRAPHIC_TIMEFRAMES,
+  FB_LOGIN_ACCOUNT_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_DEFAULT_METRICS_BY_TYPE,
@@ -52,6 +53,7 @@ import {
   METRIC_TYPES,
   RETENTION_DAYS,
   TIME_SERIES_ACCOUNT_METRICS,
+  TIME_SERIES_ONLY_ACCOUNT_METRICS,
 } from '../api/insights.js';
 
 const JSON_MIME = 'application/json';
@@ -101,6 +103,8 @@ export function metricGlossary(): Record<string, unknown> {
       periods: [...ACCOUNT_PERIODS],
       metricTypes: [...METRIC_TYPES],
       timeSeriesMetrics: [...TIME_SERIES_ACCOUNT_METRICS],
+      timeSeriesOnly: [...TIME_SERIES_ONLY_ACCOUNT_METRICS],
+      fbLoginOnly: [...FB_LOGIN_ACCOUNT_METRICS],
       breakdowns: copyMap(ACCOUNT_BREAKDOWN_METRICS),
       retentionDays: RETENTION_DAYS,
     },

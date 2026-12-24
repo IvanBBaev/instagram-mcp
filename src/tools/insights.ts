@@ -24,9 +24,11 @@ import {
   ACCOUNT_METRICS,
   ACCOUNT_PERIODS,
   DEFAULT_ACCOUNT_METRICS,
+  DEFAULT_TIME_SERIES_METRICS,
   DEMOGRAPHIC_BREAKDOWNS,
   DEMOGRAPHIC_METRICS,
   DEMOGRAPHIC_TIMEFRAMES,
+  FB_LOGIN_ACCOUNT_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_BREAKDOWNS,
@@ -34,6 +36,7 @@ import {
   METRIC_TYPES,
   RETENTION_DAYS,
   TIME_SERIES_ACCOUNT_METRICS,
+  VIEWERS_RETENTION_DAYS,
 } from '../api/insights.js';
 
 const PACKAGE = 'insights';
@@ -307,7 +310,7 @@ const accountInsightsInput = {
   metrics: boundedArray(z.enum(ACCOUNT_METRICS), 1)
     .optional()
     .describe(
-      `Account metrics to fetch (post-2025 set). Defaults to: ${DEFAULT_ACCOUNT_METRICS.join(', ')}; with metric_type "time_series" it defaults to ${TIME_SERIES_ACCOUNT_METRICS.join(', ')}; with a breakdown it defaults to the metrics that breakdown supports. "reposts" is opt-in (never part of a default). follows_and_unfollows is not returned for an account with fewer than 100 followers. impressions and video_views no longer exist at Meta and are rejected; profile_views and website_clicks still do, but this server does not offer them.`,
+      `Account metrics to fetch (post-2025 set). Defaults to: ${DEFAULT_ACCOUNT_METRICS.join(', ')}; with metric_type "time_series" it defaults to ${DEFAULT_TIME_SERIES_METRICS.join(', ')}; with a breakdown it defaults to the metrics that breakdown supports. "reposts", "profile_views" and "website_clicks" are opt-in totals, and "follower_count" (new followers per day, unfollows not subtracted, last 30 days without today) is an opt-in time series that is refused with "total_value"; the current follower total is followers_count from instagram_get_account. ${FB_LOGIN_ACCOUNT_METRICS.join(', ')} are opt-in too and Facebook Login only: they are refused on an ig-login profile. viewers is an estimate of unique viewers, ads included, kept for ${VIEWERS_RETENTION_DAYS} days when requested alone; total_views adds views of crossposted content on Facebook; active_follower_count is the follower total per day, with data from July 7, 2026. A viewers or active_follower_count row with no total_value has no figure for that range; it is not zero. The two follower counts are not available, and follows_and_unfollows is not returned for an account with fewer than 100 followers. impressions and video_views no longer exist at Meta and are rejected.`,
     ),
   period: z.enum(ACCOUNT_PERIODS).optional().describe('Aggregation period. Defaults to "day".'),
   metric_type: z
@@ -327,7 +330,7 @@ const accountInsightsInput = {
     .int()
     .optional()
     .describe(
-      `Range start as a Unix timestamp in seconds. Omit for Meta's default 24h lookback. Data older than the ${RETENTION_DAYS}-day retention window is not available — a partially-old range is clamped and flagged; a fully-old range is rejected.`,
+      `Range start as a Unix timestamp in seconds. Omit for Meta's default 24h lookback. Data older than the ${RETENTION_DAYS}-day retention window (${VIEWERS_RETENTION_DAYS} days for viewers requested alone) is not available — a partially-old range is clamped and flagged; a fully-old range is rejected.`,
     ),
   until: z
     .number()
@@ -386,6 +389,7 @@ const accountInsightsTool = defineTool({
       since: args.since,
       until: args.until,
       nowMs: ctx.clock.now(),
+      authPath: ctx.profile.authPath,
     });
     return json(publishable({ ...result }), { pretty: ctx.settings.prettyJson });
   },
@@ -402,7 +406,7 @@ const mediaInsightsInput = {
   metrics: boundedArray(z.enum(MEDIA_METRICS), 1)
     .optional()
     .describe(
-      `Media metrics to fetch. Defaults to: views, reach, likes, comments, saved, shares, total_interactions for a feed post or a reel, and views, reach, replies, shares, total_interactions, navigation when media_product_type is STORY. An absent or unrecognized media_product_type gets the feed set. Validity depends on the media type: "navigation", "replies" and "link_clicks" are story-only; "crossposted_views", "reels_skip_rate", "ig_reels_avg_watch_time" and "ig_reels_video_view_total_time" are reels-only (crossposted_views errors for a reel not shared to Facebook); "follows", "profile_visits" and "profile_activity" are feed and story only; "reposts" and "facebook_views" apply to all three (facebook_views, like crossposted_views, errors for media not shared to Facebook). A metric invalid for the named type is refused. ${FB_LOGIN_MEDIA_METRICS.join(', ')} are Facebook Login only and are refused on an ig-login profile (total_views for all three types; total_likes and total_comments for feed posts and reels). Meta's reference also marks link_clicks and reposts as not available with Instagram Login; they are not refused before the call, so on an ig-login profile ask for them apart from other metrics. These newer metrics are opt-in and never part of a default.`,
+      `Media metrics to fetch. Defaults to: views, reach, likes, comments, saved, shares, total_interactions for a feed post or a reel, and views, reach, replies, shares, total_interactions, navigation when media_product_type is STORY. An absent or unrecognized media_product_type gets the feed set. Validity depends on the media type: "navigation", "replies" and "link_clicks" are story-only; "crossposted_views", "reels_skip_rate", "ig_reels_avg_watch_time" and "ig_reels_video_view_total_time" are reels-only (crossposted_views errors for a reel not shared to Facebook); "follows", "profile_visits" and "profile_activity" are feed and story only; "reposts" and "facebook_views" apply to all three (facebook_views, like crossposted_views, errors for media not shared to Facebook). A metric invalid for the named type is refused. ${FB_LOGIN_MEDIA_METRICS.join(', ')} are Facebook Login only and are refused on an ig-login profile (total_views, viewers and total_viewers for all three types; total_likes and total_comments for feed posts and reels). viewers estimates the unique accounts that viewed the media without ads; total_viewers includes ads and may count an account that saw both twice. Meta's reference also marks link_clicks and reposts as not available with Instagram Login; they are not refused before the call, so on an ig-login profile ask for them apart from other metrics. These newer metrics are opt-in and never part of a default.`,
     ),
   media_product_type: z
     .string()
@@ -422,7 +426,7 @@ const mediaInsightsTool = defineTool({
   name: 'instagram_get_media_insights',
   title: 'Get media insights',
   description:
-    'Insights for a single media object (GET /{media-id}/insights). The valid metric set varies by media_product_type; supply media_product_type to have invalid combinations rejected client-side. Insights on media created before the account became professional, or on an expired story, may return empty or error. A story with fewer than 5 viewers is refused with code 10 ("Not enough viewers"): the error is labelled permission, but no scope is missing, so re-authenticating does not help. The replies metric is 0 for a story created by a user in Europe or Japan and never counts replies from users there, so it can read lower than the replies the story got. Carousel children have no insights, and figures can lag up to 48 hours. Meta stores media metrics for up to 2 years. likes, comments, views and total_interactions are organic only: interactions on ads that use the media are not counted, while account-level views and total_interactions include ads, so the two do not add up for boosted media; total_likes, total_comments and total_views include ads. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
+    'Insights for a single media object (GET /{media-id}/insights). The valid metric set varies by media_product_type; supply media_product_type to have invalid combinations rejected client-side. Insights on media created before the account became professional, or on an expired story, may return empty or error. A story with fewer than 5 viewers is refused with code 10 ("Not enough viewers"): the error is labelled permission, but no scope is missing, so re-authenticating does not help. The replies metric is 0 for a story created by a user in Europe or Japan and never counts replies from users there, so it can read lower than the replies the story got. Carousel children have no insights, and figures can lag up to 48 hours. Meta stores media metrics for up to 2 years. likes, comments, views, viewers and total_interactions are organic only: interactions on ads that use the media are not counted, while account-level views, viewers and total_interactions include ads, so the two do not add up for boosted media; total_likes, total_comments, total_views and total_viewers include ads. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
   package: PACKAGE,
   annotations: readOnly,
   input: mediaInsightsInput,

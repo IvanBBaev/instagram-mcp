@@ -218,7 +218,7 @@ test('each tool declares exactly the arguments its handler forwards', () => {
 test('account insights input rejects legacy metric names (CC-INS-7)', () => {
   const schema = strictInput(toolByName('instagram_get_account_insights'));
   assert.equal(schema.safeParse({ metrics: ['impressions'] }).success, false);
-  assert.equal(schema.safeParse({ metrics: ['profile_views'] }).success, false);
+  assert.equal(schema.safeParse({ metrics: ['profile_views'] }).success, true); // CC-INS-45
   assert.equal(schema.safeParse({ metrics: ['video_views'] }).success, false);
   assert.equal(schema.safeParse({ metrics: ['views', 'reach'] }).success, true);
   assert.equal(schema.safeParse({}).success, true); // all fields optional
@@ -500,8 +500,7 @@ test("account insights forwards the caller's metrics, period and metric_type ver
   assert.equal(calls[0]?.path, '/42/insights');
   // Each assertion pins one argument against the default it would silently
   // decay to: the full metric set, `day`, and `total_value` respectively.
-  // (`reach` alone: it is the only metric Graph serves as a time series —
-  // CC-INS-25.)
+  // (`reach` because Graph serves few metrics as a time series — CC-INS-25.)
   assert.equal(calls[0]?.params?.metric, 'reach');
   assert.equal(calls[0]?.params?.period, 'week');
   assert.equal(calls[0]?.params?.metric_type, 'time_series');
@@ -1087,7 +1086,14 @@ test('account insights describes the post-2025 set, the default shape and the re
   // metrics the handler would send — a list that drifted from the default would
   // promise data the call does not ask for.
   assertMentions(metrics, `Defaults to: ${DEFAULT_ACCOUNT_METRICS.join(', ')};`);
-  assertMentions(metrics, '"reposts" is opt-in (never part of a default).');
+  assertMentions(metrics, '"reposts", "profile_views" and "website_clicks" are opt-in totals');
+  // CC-INS-45: the two rules that refuse a call are named where it is chosen.
+  assertMentions(metrics, 'is an opt-in time series that is refused with "total_value"');
+  assertMentions(
+    metrics,
+    'viewers, total_views, active_follower_count are opt-in too and Facebook Login only: they ' +
+      'are refused on an ig-login profile.',
+  );
   // CC-INS-31: the breakdown's total_value-only rule and its metric pairs.
   const breakdown = describeOf(spec.input, 'breakdown');
   assertMentions(
@@ -1099,11 +1105,7 @@ test('account insights describes the post-2025 set, the default shape and the re
   // eleven" and asks for a time series has been told to make a call Graph
   // rejects as a whole.
   assertMentions(metrics, 'with metric_type "time_series" it defaults to reach;');
-  assertMentions(
-    metrics,
-    'impressions and video_views no longer exist at Meta and are rejected; profile_views and ' +
-      'website_clicks still do, but this server does not offer them.',
-  );
+  assertMentions(metrics, 'impressions and video_views no longer exist at Meta and are rejected.');
   assertMentions(describeOf(spec.input, 'period'), 'Aggregation period. Defaults to "day".');
   // The two metric_type values return different SHAPES, not different numbers.
   // A model told the wrong default looks for `values[]` in a body that carries
@@ -1114,7 +1116,7 @@ test('account insights describes the post-2025 set, the default shape and the re
   );
   assertMentions(
     describeOf(spec.input, 'metric_type'),
-    'Instagram serves "time_series" only for: reach; any other metric with it is refused.',
+    'Instagram serves "time_series" only for: reach, viewers, active_follower_count, follower_count; any other metric with it is refused.',
   );
   assertMentions(describeOf(spec.input, 'until'), 'Must not be before since.');
 
@@ -1174,7 +1176,7 @@ test('media insights describes the product-type dependency and the empty-answer 
   // CC-INS-31: the Path B gate is named where the model chooses the metrics.
   assertMentions(
     metrics,
-    'total_views, total_likes, total_comments are Facebook Login only and are refused on an ' +
+    'total_views, total_likes, total_comments, viewers, total_viewers are Facebook Login only and are refused on an ' +
       'ig-login profile',
   );
   assertMentions(metrics, 'These newer metrics are opt-in and never part of a default.');
@@ -1463,9 +1465,9 @@ test('the media insights description says which figures leave ads out (CC-INS-44
   // and "Metrics data is stored for up to 2 years". Without this, a gap to the
   // account-level figures of a boosted post reads as an error.
   const d = toolByName('instagram_get_media_insights').description;
-  assertMentions(d, 'likes, comments, views and total_interactions are organic only');
-  assertMentions(d, 'account-level views and total_interactions include ads');
-  assertMentions(d, 'total_likes, total_comments and total_views include ads.');
+  assertMentions(d, 'likes, comments, views, viewers and total_interactions are organic only');
+  assertMentions(d, 'account-level views, viewers and total_interactions include ads');
+  assertMentions(d, 'total_likes, total_comments, total_views and total_viewers include ads.');
   assertMentions(d, 'Meta stores media metrics for up to 2 years.');
 });
 
@@ -1555,6 +1557,12 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
               'follows_and_unfollows',
               'profile_links_taps',
               'reposts',
+              'viewers',
+              'total_views',
+              'active_follower_count',
+              'follower_count',
+              'profile_views',
+              'website_clicks',
             ],
           },
           description:
@@ -1562,10 +1570,19 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             'accounts_engaged, total_interactions, likes, comments, shares, saves, replies, ' +
             'follows_and_unfollows, profile_links_taps; with metric_type "time_series" it ' +
             'defaults to reach; with a breakdown it defaults to the metrics that breakdown ' +
-            'supports. "reposts" is opt-in (never part of a default). ' +
+            'supports. "reposts", "profile_views" and "website_clicks" are opt-in totals, ' +
+            'and "follower_count" (new followers per day, unfollows not subtracted, last 30 ' +
+            'days without today) is an opt-in time series that is refused with ' +
+            '"total_value"; the current follower total is followers_count from ' +
+            'instagram_get_account. viewers, total_views, active_follower_count are opt-in ' +
+            'too and Facebook Login only: they are refused on an ig-login profile. viewers ' +
+            'is an estimate of unique viewers, ads included, kept for 200 days when ' +
+            'requested alone; total_views adds views of crossposted content on Facebook; ' +
+            'active_follower_count is the follower total per day, with data from July 7, ' +
+            '2026. A viewers or active_follower_count row with no total_value has no figure ' +
+            'for that range; it is not zero. The two follower counts are not available, and ' +
             'follows_and_unfollows is not returned for an account with fewer than 100 ' +
-            'followers. impressions and video_views no longer exist at Meta and are rejected; profile_views and ' +
-            'website_clicks still do, but this server does not offer them.',
+            'followers. impressions and video_views no longer exist at Meta and are rejected.',
         },
         period: {
           type: 'string',
@@ -1577,7 +1594,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           enum: ['total_value', 'time_series'],
           description:
             'Return an aggregated "total_value" (default) or a per-interval "time_series". ' +
-            'Instagram serves "time_series" only for: reach; any other metric with it is refused.',
+            'Instagram serves "time_series" only for: reach, viewers, active_follower_count, follower_count; any other metric with it is refused.',
         },
         breakdown: {
           type: 'string',
@@ -1598,7 +1615,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           maximum: Number.MAX_SAFE_INTEGER,
           description:
             "Range start as a Unix timestamp in seconds. Omit for Meta's default 24h lookback. " +
-            'Data older than the 90-day retention window is not available — a partially-old ' +
+            'Data older than the 90-day retention window (200 days for viewers requested alone) is not available — a partially-old ' +
             'range is clamped and flagged; a fully-old range is rejected.',
         },
         until: {
@@ -1641,19 +1658,21 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     name: 'instagram_get_media_insights',
     title: 'Get media insights',
     description:
-      'Insights for a single media object (GET /{media-id}/insights). The valid metric set ' +
-      'varies by media_product_type; supply media_product_type to have invalid combinations ' +
-      'rejected client-side. Insights on media created before the account became professional, ' +
-      'or on an expired story, may return empty or error. A story with fewer than 5 viewers ' +
-      'is refused with code 10 ("Not enough viewers"): the error is labelled permission, but no ' +
-      'scope is missing, so re-authenticating does not help. The replies metric is 0 for a ' +
-      'story created by a user in Europe or Japan and never counts replies from users there, ' +
-      'so it can read lower than the replies the story got. Carousel children have no insights, ' +
-      'and figures can lag up to 48 hours. Meta stores media metrics for up to 2 years. ' +
-      'likes, comments, views and total_interactions are organic only: interactions on ads that ' +
-      'use the media are not counted, while account-level views and total_interactions include ' +
-      'ads, so the two do not add up for boosted media; total_likes, total_comments and total_views include ads. ' +
-      'A requested metric Instagram returned no data for is listed in missingMetrics and ' +
+      'Insights for a single media object (GET /{media-id}/insights). The valid metric ' +
+      'set varies by media_product_type; supply media_product_type to have invalid ' +
+      'combinations rejected client-side. Insights on media created before the account ' +
+      'became professional, or on an expired story, may return empty or error. A story ' +
+      'with fewer than 5 viewers is refused with code 10 ("Not enough viewers"): the ' +
+      'error is labelled permission, but no scope is missing, so re-authenticating ' +
+      'does not help. The replies metric is 0 for a story created by a user in Europe ' +
+      'or Japan and never counts replies from users there, so it can read lower than ' +
+      'the replies the story got. Carousel children have no insights, and figures can ' +
+      'lag up to 48 hours. Meta stores media metrics for up to 2 years. likes, ' +
+      'comments, views, viewers and total_interactions are organic only: interactions ' +
+      'on ads that use the media are not counted, while account-level views, viewers ' +
+      'and total_interactions include ads, so the two do not add up for boosted media; ' +
+      'total_likes, total_comments, total_views and total_viewers include ads. A ' +
+      'requested metric Instagram returned no data for is listed in missingMetrics and ' +
       'explained in note; it is absent, not zero.',
     annotations: { readOnlyHint: true, openWorldHint: true },
     inputSchema: {
@@ -1693,26 +1712,31 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
               'total_views',
               'total_likes',
               'total_comments',
+              'viewers',
+              'total_viewers',
             ],
           },
           description:
             'Media metrics to fetch. Defaults to: views, reach, likes, comments, saved, ' +
-            'shares, total_interactions for a feed post or a reel, and views, reach, replies, ' +
-            'shares, total_interactions, navigation when media_product_type is STORY. An ' +
-            'absent or unrecognized media_product_type gets the feed set. Validity depends on ' +
-            'the media type: "navigation", "replies" and "link_clicks" are story-only; ' +
-            '"crossposted_views", "reels_skip_rate", "ig_reels_avg_watch_time" and ' +
-            '"ig_reels_video_view_total_time" are reels-only (crossposted_views errors for a ' +
-            'reel not shared to Facebook); "follows", "profile_visits" and "profile_activity" ' +
-            'are feed and story only; "reposts" and "facebook_views" apply to all three ' +
-            '(facebook_views, like crossposted_views, errors for media not shared to ' +
-            'Facebook). A metric invalid for the named type is refused. total_views, ' +
-            'total_likes, total_comments are Facebook Login only and are refused on an ' +
-            'ig-login profile (total_views for all three types; total_likes and ' +
-            "total_comments for feed posts and reels). Meta's reference also marks link_clicks " +
-            'and reposts as not available with Instagram Login; they are not refused before ' +
-            'the call, so on an ig-login profile ask for them apart from other metrics. These ' +
-            'newer metrics are opt-in and never part of a default.',
+            'shares, total_interactions for a feed post or a reel, and views, reach, ' +
+            'replies, shares, total_interactions, navigation when media_product_type is ' +
+            'STORY. An absent or unrecognized media_product_type gets the feed set. Validity ' +
+            'depends on the media type: "navigation", "replies" and "link_clicks" are ' +
+            'story-only; "crossposted_views", "reels_skip_rate", "ig_reels_avg_watch_time" ' +
+            'and "ig_reels_video_view_total_time" are reels-only (crossposted_views errors ' +
+            'for a reel not shared to Facebook); "follows", "profile_visits" and ' +
+            '"profile_activity" are feed and story only; "reposts" and "facebook_views" ' +
+            'apply to all three (facebook_views, like crossposted_views, errors for media ' +
+            'not shared to Facebook). A metric invalid for the named type is refused. ' +
+            'total_views, total_likes, total_comments, viewers, total_viewers are Facebook ' +
+            'Login only and are refused on an ig-login profile (total_views, viewers and ' +
+            'total_viewers for all three types; total_likes and total_comments for feed ' +
+            'posts and reels). viewers estimates the unique accounts that viewed the media ' +
+            'without ads; total_viewers includes ads and may count an account that saw both ' +
+            "twice. Meta's reference also marks link_clicks and reposts as not available " +
+            'with Instagram Login; they are not refused before the call, so on an ig-login ' +
+            'profile ask for them apart from other metrics. These newer metrics are opt-in ' +
+            'and never part of a default.',
         },
         media_product_type: {
           type: 'string',
@@ -2488,16 +2512,33 @@ test('a typed Graph error reaches a real SDK client as a typed error, not a sche
   }
 });
 
-test('account insights say profile_views and website_clicks exist at Meta but are not offered (CC-INS-42)', () => {
+test('account insights offer profile_views and website_clicks as totals (CC-INS-42, CC-INS-45)', async () => {
   // Meta's IG User Insights reference lists both as live `total_value` metrics;
   // only their time series went in January 2025. Told they no longer exist, a
   // model tells the user Instagram has no profile-visit count at all.
   const metrics = describeOf(toolByName('instagram_get_account_insights').input, 'metrics');
-  assertMentions(
-    metrics,
-    'profile_views and website_clicks still do, but this server does not offer them.',
+  assertMentions(metrics, '"profile_views" and "website_clicks" are opt-in totals');
+  assert.doesNotMatch(metrics, /profile_views[^.]*no longer exist/);
+  const { ctx, calls } = makeCtx({ response: { data: [] } });
+  await toolByName('instagram_get_account_insights').handler(
+    { metrics: ['profile_views', 'website_clicks'] },
+    ctx,
   );
-  assert.doesNotMatch(metrics, /profile_views[^;]*no longer exist/);
+  assert.equal(calls[0]?.params?.metric, 'profile_views,website_clicks');
+});
+
+test("account insights gates its Facebook-Login-only metrics on the profile's auth path (CC-INS-45)", async () => {
+  const igLogin = makeCtx({ response: { data: [] } });
+  await assert.rejects(
+    async () =>
+      toolByName('instagram_get_account_insights').handler({ metrics: ['viewers'] }, igLogin.ctx),
+    (e: unknown) => isInstagramError(e) && e.kind === 'permission',
+  );
+  assert.equal(igLogin.calls.length, 0);
+
+  const fbLogin = makeCtx({ response: { data: [] }, authPath: 'fb-login' });
+  await toolByName('instagram_get_account_insights').handler({ metrics: ['viewers'] }, fbLogin.ctx);
+  assert.equal(fbLogin.calls[0]?.params?.metric, 'viewers');
 });
 
 test('account insights say follows_and_unfollows needs 100 followers (CC-INS-43)', () => {

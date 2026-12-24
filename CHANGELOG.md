@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- More insights metrics, all opt-in; the default sets are unchanged
+  (CC-INS-45). `instagram_get_account_insights` accepts `viewers`,
+  `total_views`, `active_follower_count`, `follower_count`, `profile_views` and
+  `website_clicks`; `instagram_get_media_insights` accepts `viewers` and
+  `total_viewers`.
+  - `viewers`, `total_views`, `active_follower_count` and `total_viewers` need
+    an `fb-login` profile and are refused before the call on `ig-login`.
+  - `metric_type: "time_series"` now also takes `viewers`,
+    `active_follower_count` and `follower_count`; `follower_count` is a time
+    series only.
+  - Account `viewers` requested alone reaches back 200 days instead of 90.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

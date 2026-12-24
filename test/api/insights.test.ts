@@ -15,11 +15,13 @@ import {
   ACCOUNT_METRICS,
   ACCOUNT_PERIODS,
   DEFAULT_ACCOUNT_METRICS,
+  DEFAULT_TIME_SERIES_METRICS,
   DEFAULT_MEDIA_METRICS,
   DEMOGRAPHIC_BREAKDOWNS,
   DEMOGRAPHIC_METRICS,
   DEMOGRAPHIC_TIMEFRAMES,
   ENGAGED_AUDIENCE_TIMEFRAMES,
+  FB_LOGIN_ACCOUNT_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_BREAKDOWNS,
@@ -28,6 +30,7 @@ import {
   MEDIA_METRIC_MATRIX,
   METRIC_TYPES,
   TIME_SERIES_ACCOUNT_METRICS,
+  TIME_SERIES_ONLY_ACCOUNT_METRICS,
 } from '../../src/api/insights.js';
 import * as insightsModule from '../../src/api/insights.js';
 import * as catalogueModule from '../../src/api/insights-catalogue.js';
@@ -123,10 +126,16 @@ test('ACCOUNT_METRICS is exactly the post-2025 account set (CC-INS-7)', () => {
       'follows_and_unfollows',
       'profile_links_taps',
       'reposts',
+      'viewers',
+      'total_views',
+      'active_follower_count',
+      'follower_count',
+      'profile_views',
+      'website_clicks',
     ],
   );
-  // The default is the original eleven, not the whole vocabulary: `reposts`
-  // (added 2026-10-28) is opt-in, so a caller that names no metrics sends the
+  // The default is the original eleven, not the whole vocabulary: everything
+  // added since (`reposts` 2026-10-28, CC-INS-45) is opt-in, so a caller that names no metrics sends the
   // request it sent before the vocabulary grew.
   assert.deepEqual([...DEFAULT_ACCOUNT_METRICS], ACCOUNT_METRICS.slice(0, 11));
   assert.equal(DEFAULT_ACCOUNT_METRICS.includes('reposts'), false);
@@ -192,6 +201,8 @@ test('the media metric vocabularies match the per-product-type matrix (CC-INS-2)
       'total_views',
       'total_likes',
       'total_comments',
+      'viewers',
+      'total_viewers',
     ],
   );
   assert.deepEqual(
@@ -227,6 +238,8 @@ test('the media metric vocabularies match the per-product-type matrix (CC-INS-2)
         'total_views',
         'total_likes',
         'total_comments',
+        'viewers',
+        'total_viewers',
       ],
       REELS: [
         'views',
@@ -245,6 +258,8 @@ test('the media metric vocabularies match the per-product-type matrix (CC-INS-2)
         'total_views',
         'total_likes',
         'total_comments',
+        'viewers',
+        'total_viewers',
       ],
       STORY: [
         'views',
@@ -260,6 +275,8 @@ test('the media metric vocabularies match the per-product-type matrix (CC-INS-2)
         'profile_visits',
         'profile_activity',
         'total_views',
+        'viewers',
+        'total_viewers',
       ],
     },
   );
@@ -271,7 +288,10 @@ test('the media metric vocabularies match the per-product-type matrix (CC-INS-2)
   for (const row of Object.values(MEDIA_METRIC_MATRIX)) {
     for (const m of row) assert.ok(MEDIA_METRICS.includes(m), m);
   }
-  assert.deepEqual([...FB_LOGIN_MEDIA_METRICS], ['total_views', 'total_likes', 'total_comments']);
+  assert.deepEqual(
+    [...FB_LOGIN_MEDIA_METRICS],
+    ['total_views', 'total_likes', 'total_comments', 'viewers', 'total_viewers'],
+  );
   assert.deepEqual([...MEDIA_BREAKDOWNS], ['action_type', 'story_navigation_action_type']);
   assert.deepEqual(
     { ...MEDIA_BREAKDOWN_METRICS },
@@ -415,13 +435,19 @@ test('getAccountInsights forwards explicit metrics, period, metric_type and an i
 });
 
 const TIME_SERIES_REFUSAL = (names: string): string =>
-  `Metric(s) ${names} are not available with metric_type time_series. Instagram serves a time series only for: reach. Request the other metrics with metric_type total_value.`;
+  `Metric(s) ${names} are not available with metric_type time_series. Instagram serves a time series only for: reach, viewers, active_follower_count, follower_count. Request the other metrics with metric_type total_value.`;
 
-test('time_series is served for reach alone: the list is pinned (CC-INS-25)', () => {
+test('the time_series metrics and their narrower default are pinned (CC-INS-25, CC-INS-45)', () => {
   // Meta's metrics table gives `total_value` as the only metric type of every
-  // account metric but `reach`. Adding a member here offers the model a
-  // combination Graph rejects as a whole call.
-  assert.deepEqual([...TIME_SERIES_ACCOUNT_METRICS], ['reach']);
+  // account metric but these. Adding a member here offers the model a
+  // combination Graph rejects as a whole call. The default stays `reach`: two
+  // of the others fail on an ig-login profile.
+  assert.deepEqual(
+    [...TIME_SERIES_ACCOUNT_METRICS],
+    ['reach', 'viewers', 'active_follower_count', 'follower_count'],
+  );
+  assert.deepEqual([...DEFAULT_TIME_SERIES_METRICS], ['reach']);
+  assert.deepEqual([...TIME_SERIES_ONLY_ACCOUNT_METRICS], ['follower_count']);
 });
 
 test('time_series with no explicit metrics asks for reach, not all eleven (CC-INS-25)', async () => {
@@ -450,7 +476,10 @@ test('time_series with a total-only metric is refused before a call is spent (CC
   for (const [metrics, named] of [
     [['views'], 'views'],
     [['reach', 'likes', 'saves'], 'likes, saves'],
-    [[...ACCOUNT_METRICS], ACCOUNT_METRICS.filter((m) => m !== 'reach').join(', ')],
+    [
+      [...ACCOUNT_METRICS],
+      ACCOUNT_METRICS.filter((m) => !TIME_SERIES_ACCOUNT_METRICS.includes(m)).join(', '),
+    ],
   ] as const) {
     const { req, calls } = recordingReq(accountWire);
     await assert.rejects(
@@ -1458,6 +1487,7 @@ const VOCABULARIES: readonly (readonly [string, readonly string[]])[] = [
   ['DEFAULT_ACCOUNT_METRICS', DEFAULT_ACCOUNT_METRICS],
   ['ACCOUNT_BREAKDOWNS', ACCOUNT_BREAKDOWNS],
   ['MEDIA_METRICS', MEDIA_METRICS],
+  ['FB_LOGIN_ACCOUNT_METRICS', FB_LOGIN_ACCOUNT_METRICS],
   ['FB_LOGIN_MEDIA_METRICS', FB_LOGIN_MEDIA_METRICS],
   ['MEDIA_BREAKDOWNS', MEDIA_BREAKDOWNS],
   ['DEFAULT_MEDIA_METRICS', DEFAULT_MEDIA_METRICS],
@@ -1468,6 +1498,8 @@ const VOCABULARIES: readonly (readonly [string, readonly string[]])[] = [
   ['ACCOUNT_PERIODS', ACCOUNT_PERIODS],
   ['METRIC_TYPES', METRIC_TYPES],
   ['TIME_SERIES_ACCOUNT_METRICS', TIME_SERIES_ACCOUNT_METRICS],
+  ['DEFAULT_TIME_SERIES_METRICS', DEFAULT_TIME_SERIES_METRICS],
+  ['TIME_SERIES_ONLY_ACCOUNT_METRICS', TIME_SERIES_ONLY_ACCOUNT_METRICS],
 ];
 
 test('the list above is every array this module exports', () => {
@@ -1753,7 +1785,7 @@ test('the total_* media metrics are refused off fb-login before the call (CC-INS
         isInstagramError(e) &&
         e.kind === 'permission' &&
         e.message ===
-          "Metric(s) total_views, total_likes are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ig-login. Use views, likes or comments for the organic counts.",
+          "Metric(s) total_views, total_likes are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ig-login. Use views, reach, likes or comments instead.",
     );
     assert.equal(calls.length, 0);
   }
@@ -1780,6 +1812,130 @@ test('the total_* media metrics are sent on fb-login, and the product-type matri
     (e: unknown) => isInstagramError(e) && e.kind === 'validation',
   );
   assert.equal(calls.length, 1);
+});
+
+test('viewers and total_viewers are Facebook Login only and valid for every media type (CC-INS-45)', async () => {
+  for (const mediaProductType of ['FEED', 'REELS', 'STORY']) {
+    const { req, calls } = recordingReq(mediaWire);
+    const params = {
+      mediaId: 'm1',
+      metrics: ['viewers', 'total_viewers'] as const,
+      mediaProductType,
+    };
+    await assert.rejects(
+      () => getMediaInsights(req, { ...params, authPath: 'ig-login' }),
+      (e: unknown) => isInstagramError(e) && e.kind === 'permission',
+    );
+    assert.equal(calls.length, 0);
+    await getMediaInsights(req, { ...params, authPath: 'fb-login' });
+    assert.deepEqual(calls[0]?.params, { metric: 'viewers,total_viewers' });
+  }
+});
+
+test('the Facebook-Login-only account metrics are refused off fb-login before the call (CC-INS-45)', async () => {
+  assert.deepEqual(
+    [...FB_LOGIN_ACCOUNT_METRICS],
+    ['viewers', 'total_views', 'active_follower_count'],
+  );
+  for (const authPath of ['ig-login', undefined] as const) {
+    const { req, calls } = recordingReq(accountWire);
+    await assert.rejects(
+      () =>
+        getAccountInsights(req, {
+          accountId: '9',
+          metrics: ['views', ...FB_LOGIN_ACCOUNT_METRICS],
+          authPath,
+        }),
+      (e: unknown) =>
+        isInstagramError(e) &&
+        e.kind === 'permission' &&
+        e.message ===
+          "Metric(s) viewers, total_views, active_follower_count are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ig-login. Use reach or views instead, or followers_count from instagram_get_account for the current follower total.",
+    );
+    assert.equal(calls.length, 0);
+    // The other additions carry no login restriction.
+    await getAccountInsights(req, {
+      accountId: '9',
+      metrics: ['profile_views', 'website_clicks'],
+      authPath,
+    });
+    assert.equal(calls[0]?.params?.metric, 'profile_views,website_clicks');
+  }
+  const { req, calls } = recordingReq(accountWire);
+  await getAccountInsights(req, {
+    accountId: '9',
+    metrics: FB_LOGIN_ACCOUNT_METRICS,
+    authPath: 'fb-login',
+  });
+  assert.equal(calls[0]?.params?.metric, 'viewers,total_views,active_follower_count');
+});
+
+test('follower_count is a time series only: a total is refused before the call (CC-INS-45)', async () => {
+  // total_value is the default metric_type, so leaving it out is the likely slip.
+  for (const metricType of ['total_value', undefined] as const) {
+    const { req, calls } = recordingReq(accountWire);
+    await assert.rejects(
+      () =>
+        getAccountInsights(req, {
+          accountId: '9',
+          metrics: ['reach', 'follower_count'],
+          metricType,
+        }),
+      (e: unknown) =>
+        isInstagramError(e) &&
+        e.kind === 'validation' &&
+        e.message ===
+          'Metric(s) follower_count are available only with metric_type time_series. Request them in a separate call with metric_type time_series.',
+    );
+    assert.equal(calls.length, 0);
+  }
+  const { req, calls } = recordingReq(accountWire);
+  await getAccountInsights(req, {
+    accountId: '9',
+    metrics: ['reach', 'follower_count'],
+    metricType: 'time_series',
+  });
+  assert.equal(calls[0]?.params?.metric, 'reach,follower_count');
+});
+
+test('viewers alone gets the 200-day window; any other metric brings 90 days back (CC-INS-45)', async () => {
+  const base = { accountId: '9', nowMs: NOW_MS, authPath: 'fb-login' } as const;
+  const alone = recordingReq(accountWire);
+  const kept = await getAccountInsights(alone.req, {
+    ...base,
+    metrics: ['viewers'],
+    since: NOW_SEC - 200 * DAY,
+  });
+  assert.equal(kept.window.since, NOW_SEC - 200 * DAY);
+  assert.equal(kept.window.clamped, false);
+
+  const clamped = await getAccountInsights(alone.req, {
+    ...base,
+    metrics: ['viewers'],
+    since: NOW_SEC - 201 * DAY,
+  });
+  assert.equal(clamped.window.since, NOW_SEC - 200 * DAY);
+  assert.ok(clamped.notes[0]?.includes('200-day retention floor'));
+
+  const mixed = await getAccountInsights(alone.req, {
+    ...base,
+    metrics: ['viewers', 'reach'],
+    since: NOW_SEC - 150 * DAY,
+  });
+  assert.equal(mixed.window.since, NOW_SEC - 90 * DAY);
+
+  await assert.rejects(
+    () =>
+      getAccountInsights(alone.req, {
+        ...base,
+        metrics: ['viewers'],
+        until: NOW_SEC - 201 * DAY,
+      }),
+    (e: unknown) =>
+      isInstagramError(e) &&
+      e.message ===
+        'Requested insights window is entirely outside the 200-day retention limit. viewers is only available for the last 200 days.',
+  );
 });
 
 test('the new opt-in media metrics are accepted for their documented types only', async () => {

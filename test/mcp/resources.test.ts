@@ -17,11 +17,13 @@ import {
   ACCOUNT_METRICS,
   DEFAULT_ACCOUNT_METRICS,
   DEMOGRAPHIC_BREAKDOWNS,
+  FB_LOGIN_ACCOUNT_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_DEFAULT_METRICS_BY_TYPE,
   MEDIA_METRICS,
   MEDIA_METRIC_MATRIX,
+  TIME_SERIES_ONLY_ACCOUNT_METRICS,
 } from '../../src/api/insights.js';
 import { InstagramError } from '../../src/core/types.js';
 import type {
@@ -186,6 +188,8 @@ test('the metric glossary repeats the api/insights vocabularies and needs no net
       account: {
         metrics: string[];
         defaultMetrics: string[];
+        timeSeriesOnly: string[];
+        fbLoginOnly: string[];
         breakdowns: Record<string, string[]>;
       };
       media: {
@@ -207,6 +211,8 @@ test('the metric glossary repeats the api/insights vocabularies and needs no net
     assert.deepEqual(g.media.defaultsByProductType.STORY, [
       ...(MEDIA_DEFAULT_METRICS_BY_TYPE.STORY ?? []),
     ]);
+    assert.deepEqual(g.account.fbLoginOnly, [...FB_LOGIN_ACCOUNT_METRICS]);
+    assert.deepEqual(g.account.timeSeriesOnly, [...TIME_SERIES_ONLY_ACCOUNT_METRICS]);
     assert.deepEqual(g.media.fbLoginOnly, [...FB_LOGIN_MEDIA_METRICS]);
     assert.deepEqual(g.media.breakdowns.action_type, [...MEDIA_BREAKDOWN_METRICS.action_type]);
     assert.deepEqual(g.demographics.breakdowns, [...DEMOGRAPHIC_BREAKDOWNS]);

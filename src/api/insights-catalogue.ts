@@ -14,14 +14,14 @@
  *    names a product type and no metrics is served by default (CC-INS-14).
  *  - CC-INS-7: the metric vocabularies below contain only the post-2025 set,
  *    so legacy names are rejected at the tool's zod enum before any call.
- *  - CC-INS-25: `time_series` for `reach` only, a combination rule taken from
- *    Meta's metrics table.
+ *  - CC-INS-25: `time_series` only for the metrics Meta serves as a series, a
+ *    combination rule taken from Meta's metrics table.
  *  - CC-INS-32: `engaged_audience_demographics` only with `this_month` or
  *    `this_week` (Graph API v20.0); `follower_demographics` keeps all six.
  *
  * Metric availability can differ by auth path, but docs/tools.md marks none of
  * these tools path-specific, so the specs leave `ToolSpec.paths` undefined. The
- * one per-metric path rule — the Facebook-Login-only `total_*` media metrics —
+ * one per-metric path rule — the Facebook-Login-only metrics (CC-INS-45) —
  * is enforced per call from the profile's auth path, and the `breakdown`
  * combination rules sit beside it (CC-INS-31).
  */
@@ -40,6 +40,12 @@ import type { AuthPath } from '../core/types.js';
  * accepted but NOT part of {@link DEFAULT_ACCOUNT_METRICS}: a name Graph does
  * not know fails the whole request, and no live call has met it yet
  * *[verify — live: `GET /{ig-id}/insights?metric=reposts&period=day&metric_type=total_value` on both hosts]*.
+ *
+ * The six names after it were added from the same reference as it read on
+ * 2026-12-22 (CC-INS-45), opt-in for the same reason. `viewers`, `total_views`
+ * and `active_follower_count` are Facebook Login only
+ * ({@link FB_LOGIN_ACCOUNT_METRICS}); `follower_count` is a time series only
+ * ({@link TIME_SERIES_ONLY_ACCOUNT_METRICS}).
  */
 export const ACCOUNT_METRICS = Object.freeze([
   'views',
@@ -54,8 +60,26 @@ export const ACCOUNT_METRICS = Object.freeze([
   'follows_and_unfollows',
   'profile_links_taps',
   'reposts',
+  'viewers',
+  'total_views',
+  'active_follower_count',
+  'follower_count',
+  'profile_views',
+  'website_clicks',
 ] as const);
 export type AccountMetric = (typeof ACCOUNT_METRICS)[number];
+
+/**
+ * Account metrics Meta does not serve through Instagram API with Instagram
+ * Login: "Requests for them through that API return an error" *[verified
+ * 2026-12-22 — Instagram Account Insights reference]*. An `ig-login` profile is
+ * refused before the call (CC-INS-45).
+ */
+export const FB_LOGIN_ACCOUNT_METRICS: readonly AccountMetric[] = Object.freeze([
+  'viewers',
+  'total_views',
+  'active_follower_count',
+]);
 
 /**
  * The account metrics requested when the caller names none (and names no
@@ -125,7 +149,9 @@ export const ACCOUNT_BREAKDOWN_METRICS: Readonly<
  * Instagram Media Insights reference,
  * developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights]*;
  * which product types take each is in {@link MEDIA_METRIC_MATRIX}, and the
- * three `total_*` metrics are Facebook Login only ({@link FB_LOGIN_MEDIA_METRICS}).
+ * `total_*` metrics and `viewers` are Facebook Login only
+ * ({@link FB_LOGIN_MEDIA_METRICS}). `viewers` and `total_viewers` came from the
+ * same reference on 2026-12-22 (CC-INS-45).
  * None of them is in a default set, so a caller gets one only by naming it.
  * Retired names (`impressions`, `plays`, `clips_replays_count`,
  * `ig_reels_aggregated_all_plays_count`, `video_views`) are not, and never
@@ -154,6 +180,8 @@ export const MEDIA_METRICS = Object.freeze([
   'total_views',
   'total_likes',
   'total_comments',
+  'viewers',
+  'total_viewers',
 ] as const);
 export type MediaMetric = (typeof MEDIA_METRICS)[number];
 
@@ -161,7 +189,9 @@ export type MediaMetric = (typeof MEDIA_METRICS)[number];
  * Media metrics Meta serves on the Facebook-Login host (`fb-login`,
  * graph.facebook.com) only: "These total metrics are available for Instagram
  * API with Facebook Login only" *[verified 2026-10-28 — Instagram Media
- * Insights reference]*. They include engagement from promoted media. An
+ * Insights reference]*; its `viewers` row says the same of itself
+ * *[verified 2026-12-22]*. The `total_*` ones include engagement from promoted
+ * media, `viewers` does not. An
  * `ig-login` profile is refused before the call (CC-INS-31). That
  * graph.instagram.com really rejects them is
  * *[verify — live: `GET /{media-id}/insights?metric=total_views` on the Instagram-Login host]*.
@@ -170,6 +200,8 @@ export const FB_LOGIN_MEDIA_METRICS: readonly MediaMetric[] = Object.freeze([
   'total_views',
   'total_likes',
   'total_comments',
+  'viewers',
+  'total_viewers',
 ]);
 
 /**
@@ -250,6 +282,8 @@ export const MEDIA_METRIC_MATRIX: Record<string, readonly MediaMetric[]> = Objec
     'total_views',
     'total_likes',
     'total_comments',
+    'viewers',
+    'total_viewers',
   ] as const),
   REELS: Object.freeze([
     'views',
@@ -268,6 +302,8 @@ export const MEDIA_METRIC_MATRIX: Record<string, readonly MediaMetric[]> = Objec
     'total_views',
     'total_likes',
     'total_comments',
+    'viewers',
+    'total_viewers',
   ] as const),
   STORY: Object.freeze([
     'views',
@@ -283,6 +319,8 @@ export const MEDIA_METRIC_MATRIX: Record<string, readonly MediaMetric[]> = Objec
     'profile_visits',
     'profile_activity',
     'total_views',
+    'viewers',
+    'total_viewers',
   ] as const),
 });
 
@@ -356,23 +394,45 @@ export type MetricType = (typeof METRIC_TYPES)[number];
  * The account metrics Graph serves as a per-interval series (CC-INS-25).
  *
  * Meta's metrics table for `GET /{ig-id}/insights` lists `total_value` as the
- * ONLY metric type of every account metric in {@link ACCOUNT_METRICS} except
- * `reach`, which alone also takes `time_series` (the legacy `impressions` was
- * the other one). A `metric_type=time_series` request naming any other metric
- * is rejected by Graph as a whole, so it is refused before the call with the
- * valid set named, and the default metric set under `time_series` is this list
- * rather than all eleven — the same "default for the thing the caller named"
- * rule as CC-INS-14.
+ * ONLY metric type of every other metric in {@link ACCOUNT_METRICS}. A
+ * `metric_type=time_series` request naming one of those is rejected by Graph as
+ * a whole, so it is refused before the call with the valid set named. `reach`
+ * was the only member until CC-INS-45.
  */
-export const TIME_SERIES_ACCOUNT_METRICS: readonly AccountMetric[] = Object.freeze(['reach']);
+export const TIME_SERIES_ACCOUNT_METRICS: readonly AccountMetric[] = Object.freeze([
+  'reach',
+  'viewers',
+  'active_follower_count',
+  'follower_count',
+]);
+
+/**
+ * The metrics requested for `time_series` when the caller names none — the
+ * same "default for the thing the caller named" rule as CC-INS-14. Narrower
+ * than {@link TIME_SERIES_ACCOUNT_METRICS}: the others are opt-in, and two of
+ * them would fail the request on an `ig-login` profile.
+ */
+export const DEFAULT_TIME_SERIES_METRICS: readonly AccountMetric[] = Object.freeze(['reach']);
+
+/**
+ * The account metrics Meta serves as a series and never as a total
+ * (CC-INS-45): naming one with `total_value`, the default `metric_type`, is
+ * refused before the call.
+ */
+export const TIME_SERIES_ONLY_ACCOUNT_METRICS: readonly AccountMetric[] = Object.freeze([
+  'follower_count',
+]);
 
 /** Account-metric retention window (docs/operations.md §4). */
 export const RETENTION_DAYS = 90;
 
-// NOTE: `follower_count` is a plausible post-2025 account metric but is a
-// `[verify — live probe]` item in docs/workplan.md (T-D5); it is deliberately
-// left out of ACCOUNT_METRICS until a live probe confirms it, so we never offer
-// an unverified metric.
+/**
+ * Meta keeps the account-level `viewers` for longer than the other metrics
+ * *[verified 2026-12-22 — Instagram Account Insights reference]*. It applies to
+ * a request that names `viewers` alone; mixed with any other metric, the
+ * shorter {@link RETENTION_DAYS} holds for the whole request (CC-INS-45).
+ */
+export const VIEWERS_RETENTION_DAYS = 200;
 
 /**
  * CC-INS-2: refuse metrics that are invalid for a known `media_product_type`.
@@ -417,10 +477,53 @@ export function validateMediaMetricsForPath(
   const refused = metrics.filter((m) => FB_LOGIN_MEDIA_METRICS.includes(m));
   if (refused.length > 0) {
     throw new InstagramError(
-      `Metric(s) ${refused.join(', ')} are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ${authPath ?? 'ig-login'}. Use views, likes or comments for the organic counts.`,
+      `Metric(s) ${refused.join(', ')} are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ${authPath ?? 'ig-login'}. Use views, reach, likes or comments instead.`,
       { kind: 'permission' },
     );
   }
+}
+
+/**
+ * CC-INS-45: the account-level twin of {@link validateMediaMetricsForPath}, for
+ * {@link FB_LOGIN_ACCOUNT_METRICS}. An omitted path is again Path A.
+ */
+export function validateAccountMetricsForPath(
+  metrics: readonly AccountMetric[],
+  authPath: AuthPath | undefined,
+): void {
+  if (authPath === 'fb-login') return;
+  const refused = metrics.filter((m) => FB_LOGIN_ACCOUNT_METRICS.includes(m));
+  if (refused.length > 0) {
+    throw new InstagramError(
+      `Metric(s) ${refused.join(', ')} are available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ${authPath ?? 'ig-login'}. Use reach or views instead, or followers_count from instagram_get_account for the current follower total.`,
+      { kind: 'permission' },
+    );
+  }
+}
+
+/**
+ * CC-INS-25 / CC-INS-45: refuse account metrics that Meta does not serve with
+ * `metricType`. Graph would reject the whole request, the other metrics in it
+ * included.
+ */
+export function validateAccountMetricType(
+  metrics: readonly AccountMetric[],
+  metricType: MetricType,
+): void {
+  if (metricType === 'time_series') {
+    const invalid = metrics.filter((m) => !TIME_SERIES_ACCOUNT_METRICS.includes(m));
+    if (invalid.length === 0) return;
+    throw new InstagramError(
+      `Metric(s) ${invalid.join(', ')} are not available with metric_type time_series. Instagram serves a time series only for: ${TIME_SERIES_ACCOUNT_METRICS.join(', ')}. Request the other metrics with metric_type total_value.`,
+      { kind: 'validation' },
+    );
+  }
+  const invalid = metrics.filter((m) => TIME_SERIES_ONLY_ACCOUNT_METRICS.includes(m));
+  if (invalid.length === 0) return;
+  throw new InstagramError(
+    `Metric(s) ${invalid.join(', ')} are available only with metric_type time_series. Request them in a separate call with metric_type time_series.`,
+    { kind: 'validation' },
+  );
 }
 
 /**

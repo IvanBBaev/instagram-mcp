@@ -47,7 +47,7 @@ import {
   validateAccountMetricsForPath,
   validateBreakdownMetrics,
   validateMediaMetrics,
-  validateDemographicTimeframe,
+  validateDemographicRequest,
   validateMediaMetricsForPath,
 } from './insights-catalogue.js';
 import type {
@@ -559,13 +559,20 @@ export interface AudienceDemographicsParams {
   /** Defaults to `['follower_demographics']` when omitted. */
   metrics?: readonly DemographicMetric[];
   breakdown: DemographicBreakdown;
-  timeframe: DemographicTimeframe;
+  /** Required unless `follower_demographics_percentage` is requested (CC-INS-46). */
+  timeframe?: DemographicTimeframe | undefined;
+  /**
+   * The profile's auth path, for `follower_demographics_percentage`; an omitted
+   * path is treated as Path A.
+   */
+  authPath?: AuthPath;
 }
 
 export interface AudienceDemographicsResult {
   metrics: InsightMetric[];
   breakdown: DemographicBreakdown;
-  timeframe: DemographicTimeframe;
+  /** The requested timeframe; absent for `follower_demographics_percentage`. */
+  timeframe?: DemographicTimeframe;
   /** Requested metrics with no row in `metrics`; present only when non-empty. */
   missingMetrics?: string[];
   /** {@link missingMetricsNote} for `missingMetrics`; present with it. */
@@ -578,7 +585,9 @@ export async function getAudienceDemographics(
 ): Promise<AudienceDemographicsResult> {
   const accountId = requireAccountId(params.accountId);
   const metrics = uniqueMetrics(params.metrics ?? (['follower_demographics'] as const));
-  validateDemographicTimeframe(metrics, params.timeframe);
+  const { breakdown, timeframe } = params;
+  validateDemographicRequest(metrics, breakdown, timeframe, params.authPath);
+  const window = timeframe === undefined ? {} : { timeframe };
   const read = readInsightsBody(
     await req<unknown>({
       method: 'GET',
@@ -586,16 +595,16 @@ export async function getAudienceDemographics(
       params: {
         metric: metrics.join(','),
         // CC-INS-27: Meta's reference marks `period` required and lists
-        // `lifetime` as the only period of both demographics metrics.
+        // `lifetime` as the only period of every demographics metric.
         period: 'lifetime',
         metric_type: 'total_value',
-        breakdown: params.breakdown,
-        timeframe: params.timeframe,
+        breakdown,
+        ...window,
       },
     }),
   );
   return withMissing<AudienceDemographicsResult>(
-    { metrics: read.rows, breakdown: params.breakdown, timeframe: params.timeframe },
+    { metrics: read.rows, breakdown, ...window },
     metrics,
     read,
   );

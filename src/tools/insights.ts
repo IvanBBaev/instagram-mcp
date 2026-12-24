@@ -460,15 +460,18 @@ const audienceDemographicsInput = {
   metrics: boundedArray(z.enum(DEMOGRAPHIC_METRICS), 1)
     .optional()
     .describe(
-      'Which demographic populations to fetch. Defaults to ["follower_demographics"]; "engaged_audience_demographics" describes the accounts that engaged.',
+      'Which demographic populations to fetch. Defaults to ["follower_demographics"]; "engaged_audience_demographics" describes the accounts that engaged. "follower_demographics_percentage" gives each value as a percentage of the followers, 0 to 100 and estimated; Meta recommends it over follower_demographics as more accurate. It is Facebook Login only (refused on an ig-login profile), takes no timeframe and must be requested alone.',
     ),
   breakdown: z
     .enum(DEMOGRAPHIC_BREAKDOWNS)
-    .describe('The single dimension to break the demographics down by.'),
+    .describe(
+      'The single dimension to break the demographics down by. "age,gender" crosses the two and is available only for follower_demographics_percentage.',
+    ),
   timeframe: z
     .enum(DEMOGRAPHIC_TIMEFRAMES)
+    .optional()
     .describe(
-      'Required. The window the demographics are computed over (demographics use timeframe, not since/until). Requires an account with at least 100 followers. engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six. For engaged_audience_demographics Meta defines this_month as the last 30 days and this_week as the last 7 days, not the calendar month or week, and returns no data when the account had fewer than 100 engagements in the timeframe.',
+      'Required, except for follower_demographics_percentage, which refuses it. The window the demographics are computed over (demographics use timeframe, not since/until). Requires an account with at least 100 followers. engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six. For engaged_audience_demographics Meta defines this_month as the last 30 days and this_week as the last 7 days, not the calendar month or week, and returns no data when the account had fewer than 100 engagements in the timeframe.',
     ),
 };
 
@@ -476,14 +479,14 @@ const audienceDemographicsTool = defineTool({
   name: 'instagram_get_audience_demographics',
   title: 'Get audience demographics',
   description:
-    'Follower / engaged-audience demographics for the operated account (GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe and an account with at least 100 followers; below that threshold Meta returns an error naming the 100-follower rule. Meta returns only the top 45 values of each breakdown and counts only the people it has demographic data for, so the values can sum to less than the follower count. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
+    'Follower / engaged-audience demographics for the operated account (GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe (except for follower_demographics_percentage) and an account with at least 100 followers; below that threshold Meta returns an error naming the 100-follower rule. Meta returns only the top 45 values of each breakdown and counts only the people it has demographic data for, so the values can sum to less than the follower count. A requested metric Instagram returned no data for is listed in missingMetrics and explained in note; it is absent, not zero.',
   package: PACKAGE,
   annotations: readOnly,
   input: audienceDemographicsInput,
   output: {
     metrics: z.array(insightMetricOutput),
     breakdown: z.string(),
-    timeframe: z.string(),
+    timeframe: z.string().optional(),
     missingMetrics: z.array(z.string()).optional(),
     note: z.string().optional(),
   },
@@ -498,6 +501,7 @@ const audienceDemographicsTool = defineTool({
       metrics: args.metrics,
       breakdown: args.breakdown,
       timeframe: args.timeframe,
+      authPath: ctx.profile.authPath,
     });
     return json(publishable({ ...result }), { pretty: ctx.settings.prettyJson });
   },

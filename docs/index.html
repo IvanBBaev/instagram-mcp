@@ -929,11 +929,11 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
           </tbody></table></div>
         </details>
         <details class="tool">
-          <summary><code>instagram_get_audience_demographics</code> <span class="pill ro">read</span><span class="tool-sum">Follower / engaged-audience demographics. Requires a breakdown, a timeframe, and ≥100 followers.</span></summary>
+          <summary><code>instagram_get_audience_demographics</code> <span class="pill ro">read</span><span class="tool-sum">Follower / engaged-audience demographics. Requires a breakdown, a timeframe (except for the percentage metric), and ≥100 followers.</span></summary>
           <div class="tool-params"><table><thead><tr><th>Parameter</th><th>Type</th><th></th><th>Notes</th></tr></thead><tbody>
-            <tr><td><code>metrics</code></td><td>enum[]</td><td><span class="opt">optional</span></td><td>Defaults to <code>follower_demographics</code>; <code>engaged_audience_demographics</code> also available.</td></tr>
-            <tr><td><code>breakdown</code></td><td>enum</td><td><span class="req">required</span></td><td>The single dimension to break down by.</td></tr>
-            <tr><td><code>timeframe</code></td><td>enum</td><td><span class="req">required</span></td><td>The window demographics are computed over. Needs an account with ≥100 followers. <code>engaged_audience_demographics</code> takes only <code>this_month</code> or <code>this_week</code>.</td></tr>
+            <tr><td><code>metrics</code></td><td>enum[]</td><td><span class="opt">optional</span></td><td>Defaults to <code>follower_demographics</code>; <code>engaged_audience_demographics</code> also available, and on an <code>fb-login</code> profile <code>follower_demographics_percentage</code>, requested alone.</td></tr>
+            <tr><td><code>breakdown</code></td><td>enum</td><td><span class="req">required</span></td><td>The single dimension to break down by; <code>age,gender</code> only for <code>follower_demographics_percentage</code>.</td></tr>
+            <tr><td><code>timeframe</code></td><td>enum</td><td><span class="opt">optional</span></td><td>The window demographics are computed over. Required, except for <code>follower_demographics_percentage</code>, which refuses it. Needs an account with ≥100 followers. <code>engaged_audience_demographics</code> takes only <code>this_month</code> or <code>this_week</code>.</td></tr>
           </tbody></table></div>
         </details>
         <details class="tool">

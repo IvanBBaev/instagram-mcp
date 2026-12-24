@@ -45,6 +45,7 @@ import {
   DEMOGRAPHIC_METRICS,
   DEMOGRAPHIC_TIMEFRAMES,
   FB_LOGIN_ACCOUNT_METRICS,
+  FB_LOGIN_DEMOGRAPHIC_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_DEFAULT_METRICS_BY_TYPE,
@@ -120,6 +121,7 @@ export function metricGlossary(): Record<string, unknown> {
     demographics: {
       tool: 'instagram_get_audience_demographics',
       metrics: [...DEMOGRAPHIC_METRICS],
+      fbLoginOnly: [...FB_LOGIN_DEMOGRAPHIC_METRICS],
       breakdowns: [...DEMOGRAPHIC_BREAKDOWNS],
       timeframes: [...DEMOGRAPHIC_TIMEFRAMES],
     },

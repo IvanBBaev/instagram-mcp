@@ -22,6 +22,7 @@ import {
   DEMOGRAPHIC_TIMEFRAMES,
   ENGAGED_AUDIENCE_TIMEFRAMES,
   FB_LOGIN_ACCOUNT_METRICS,
+  FB_LOGIN_DEMOGRAPHIC_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_BREAKDOWNS,
@@ -32,6 +33,7 @@ import {
   TIME_SERIES_ACCOUNT_METRICS,
   TIME_SERIES_ONLY_ACCOUNT_METRICS,
 } from '../../src/api/insights.js';
+import type { AudienceDemographicsParams } from '../../src/api/insights.js';
 import * as insightsModule from '../../src/api/insights.js';
 import * as catalogueModule from '../../src/api/insights-catalogue.js';
 import { isInstagramError } from '../../src/core/types.js';
@@ -318,7 +320,7 @@ test('the period and metric_type vocabularies stay exactly the sets Graph accept
   assert.deepEqual([...METRIC_TYPES], ['total_value', 'time_series']);
 });
 
-test('the demographics metric vocabulary stays exactly the two Meta serves (CC-INS-7)', () => {
+test('the demographics metric vocabulary stays exactly the three offered (CC-INS-7, CC-INS-46)', () => {
   // `DEMOGRAPHIC_METRICS` is the only member of this module's vocabulary set
   // that no other assertion in this file touches, because
   // `getAudienceDemographics` hard-codes its own default and never reads the
@@ -334,13 +336,13 @@ test('the demographics metric vocabulary stays exactly the two Meta serves (CC-I
   // the operator sees an opaque API error for a name this client advertised.
   assert.deepEqual(
     [...DEMOGRAPHIC_METRICS],
-    ['follower_demographics', 'engaged_audience_demographics'],
+    ['follower_demographics', 'engaged_audience_demographics', 'follower_demographics_percentage'],
   );
 });
 
 test('the demographics breakdown and timeframe vocabularies stay complete (CC-INS-7)', () => {
   // Same failure mode as the two above, one call further out: `breakdown` and
-  // `timeframe` are both required query parameters on
+  // `timeframe` are both query parameters on
   // `/{ig-id}/insights?metric=follower_demographics`, and
   // `get_audience_demographics` turns each array into a zod enum — so a member
   // dropped here is a question the model can no longer ask at all.
@@ -358,7 +360,7 @@ test('the demographics breakdown and timeframe vocabularies stay complete (CC-IN
   // Both arrays are pinned by value rather than by length: a swapped or renamed
   // member is exactly as wrong as a missing one, and the enum would still be the
   // same size.
-  assert.deepEqual([...DEMOGRAPHIC_BREAKDOWNS], ['age', 'gender', 'city', 'country']);
+  assert.deepEqual([...DEMOGRAPHIC_BREAKDOWNS], ['age', 'gender', 'city', 'country', 'age,gender']);
   assert.deepEqual(
     [...DEMOGRAPHIC_TIMEFRAMES],
     ['last_14_days', 'last_30_days', 'last_90_days', 'prev_month', 'this_month', 'this_week'],
@@ -1203,6 +1205,72 @@ test('the engaged-audience timeframe rule leaves follower_demographics and the c
   }
 });
 
+test('follower_demographics_percentage goes out alone, without a timeframe, on fb-login (CC-INS-46)', async () => {
+  // Meta: "Requires `metric_type=total_value` and a `breakdown`. Doesn't
+  // support `timeframe`, `since`, or `until`." It is also the only
+  // demographics metric Meta serves with two dimensions at once.
+  for (const breakdown of DEMOGRAPHIC_BREAKDOWNS) {
+    const { req, calls } = recordingReq({
+      data: [{ name: 'follower_demographics_percentage', total_value: {} }],
+    });
+    const res = await getAudienceDemographics(req, {
+      accountId: '123',
+      metrics: ['follower_demographics_percentage'],
+      breakdown,
+      authPath: 'fb-login',
+    });
+    assert.deepEqual(calls[0]?.params, {
+      metric: 'follower_demographics_percentage',
+      period: 'lifetime',
+      metric_type: 'total_value',
+      breakdown,
+    });
+    assert.deepEqual(Object.keys(res), ['metrics', 'breakdown']);
+    assert.equal(res.breakdown, breakdown);
+  }
+});
+
+test('a demographics request Graph would reject as a whole is refused before the call (CC-INS-46)', async () => {
+  const PCT = 'follower_demographics_percentage';
+  const cases: [Omit<AudienceDemographicsParams, 'accountId'>, string, RegExp][] = [
+    [
+      { metrics: [PCT], breakdown: 'age', authPath: 'ig-login' },
+      'permission',
+      /auth path is ig-login/,
+    ],
+    [{ metrics: [PCT], breakdown: 'age' }, 'permission', /auth path is ig-login/],
+    [
+      { metrics: ['follower_demographics', PCT], breakdown: 'age', authPath: 'fb-login' },
+      'validation',
+      /cannot be requested together/,
+    ],
+    [
+      { metrics: [PCT], breakdown: 'age', timeframe: 'this_week', authPath: 'fb-login' },
+      'validation',
+      /does not support timeframe/,
+    ],
+    [
+      { breakdown: 'age' },
+      'validation',
+      /^timeframe is required for follower_demographics\. Use one of: last_14_days, /,
+    ],
+    [
+      { breakdown: 'age,gender', timeframe: 'this_week' },
+      'validation',
+      /only for follower_demographics_percentage/,
+    ],
+  ];
+  for (const [params, kind, message] of cases) {
+    const { req, calls } = recordingReq(demoWire);
+    await assert.rejects(
+      () => getAudienceDemographics(req, { accountId: '123', ...params }),
+      (e: unknown) => isInstagramError(e) && e.kind === kind && message.test(e.message),
+      JSON.stringify(params),
+    );
+    assert.equal(calls.length, 0, `${JSON.stringify(params)} spent a call`);
+  }
+});
+
 // --- online followers -------------------------------------------------------
 
 test('getOnlineFollowers requests metric=online_followers period=lifetime', async () => {
@@ -1488,6 +1556,7 @@ const VOCABULARIES: readonly (readonly [string, readonly string[]])[] = [
   ['ACCOUNT_BREAKDOWNS', ACCOUNT_BREAKDOWNS],
   ['MEDIA_METRICS', MEDIA_METRICS],
   ['FB_LOGIN_ACCOUNT_METRICS', FB_LOGIN_ACCOUNT_METRICS],
+  ['FB_LOGIN_DEMOGRAPHIC_METRICS', FB_LOGIN_DEMOGRAPHIC_METRICS],
   ['FB_LOGIN_MEDIA_METRICS', FB_LOGIN_MEDIA_METRICS],
   ['MEDIA_BREAKDOWNS', MEDIA_BREAKDOWNS],
   ['DEFAULT_MEDIA_METRICS', DEFAULT_MEDIA_METRICS],

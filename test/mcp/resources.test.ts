@@ -18,6 +18,7 @@ import {
   DEFAULT_ACCOUNT_METRICS,
   DEMOGRAPHIC_BREAKDOWNS,
   FB_LOGIN_ACCOUNT_METRICS,
+  FB_LOGIN_DEMOGRAPHIC_METRICS,
   FB_LOGIN_MEDIA_METRICS,
   MEDIA_BREAKDOWN_METRICS,
   MEDIA_DEFAULT_METRICS_BY_TYPE,
@@ -199,7 +200,7 @@ test('the metric glossary repeats the api/insights vocabularies and needs no net
         fbLoginOnly: string[];
         breakdowns: Record<string, string[]>;
       };
-      demographics: { breakdowns: string[] };
+      demographics: { breakdowns: string[]; fbLoginOnly: string[] };
     };
     assert.deepEqual(g.account.metrics, [...ACCOUNT_METRICS]);
     assert.deepEqual(g.account.defaultMetrics, [...DEFAULT_ACCOUNT_METRICS]);
@@ -216,6 +217,7 @@ test('the metric glossary repeats the api/insights vocabularies and needs no net
     assert.deepEqual(g.media.fbLoginOnly, [...FB_LOGIN_MEDIA_METRICS]);
     assert.deepEqual(g.media.breakdowns.action_type, [...MEDIA_BREAKDOWN_METRICS.action_type]);
     assert.deepEqual(g.demographics.breakdowns, [...DEMOGRAPHIC_BREAKDOWNS]);
+    assert.deepEqual(g.demographics.fbLoginOnly, [...FB_LOGIN_DEMOGRAPHIC_METRICS]);
   } finally {
     await l.close();
   }

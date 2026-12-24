@@ -18,10 +18,12 @@
  *    combination rule taken from Meta's metrics table.
  *  - CC-INS-32: `engaged_audience_demographics` only with `this_month` or
  *    `this_week` (Graph API v20.0); `follower_demographics` keeps all six.
+ *  - CC-INS-46: `follower_demographics_percentage` is Facebook Login only and
+ *    takes no `timeframe`, so it is requested alone.
  *
  * Metric availability can differ by auth path, but docs/tools.md marks none of
  * these tools path-specific, so the specs leave `ToolSpec.paths` undefined. The
- * one per-metric path rule — the Facebook-Login-only metrics (CC-INS-45) —
+ * one per-metric path rule — the Facebook-Login-only metrics (CC-INS-45, CC-INS-46) —
  * is enforced per call from the profile's auth path, and the `breakdown`
  * combination rules sit beside it (CC-INS-31).
  */
@@ -344,18 +346,45 @@ export const MEDIA_BREAKDOWN_METRICS: Readonly<Record<MediaBreakdown, readonly M
     story_navigation_action_type: Object.freeze(['navigation'] as const),
   });
 
-/** Audience-demographics metrics (docs/tools.md `get_audience_demographics`). */
+/**
+ * Audience-demographics metrics (docs/tools.md `get_audience_demographics`).
+ * `follower_demographics_percentage` is opt-in and follows its own rules
+ * ({@link validateDemographicRequest}, CC-INS-46).
+ */
 export const DEMOGRAPHIC_METRICS = Object.freeze([
   'follower_demographics',
   'engaged_audience_demographics',
+  'follower_demographics_percentage',
 ] as const);
 export type DemographicMetric = (typeof DEMOGRAPHIC_METRICS)[number];
 
-/** Demographics breakdown dimension (one per call). */
-export const DEMOGRAPHIC_BREAKDOWNS = Object.freeze(['age', 'gender', 'city', 'country'] as const);
+/**
+ * Demographics metrics Meta marks "Not available for the Instagram API with
+ * Instagram Login" *[verified 2026-12-24 — Instagram Account Insights
+ * reference]* (CC-INS-46).
+ */
+export const FB_LOGIN_DEMOGRAPHIC_METRICS: readonly DemographicMetric[] = Object.freeze([
+  'follower_demographics_percentage',
+]);
+
+/**
+ * Demographics breakdown (one per call). `age,gender` crosses the two
+ * dimensions and is served for `follower_demographics_percentage` only
+ * (CC-INS-46).
+ */
+export const DEMOGRAPHIC_BREAKDOWNS = Object.freeze([
+  'age',
+  'gender',
+  'city',
+  'country',
+  'age,gender',
+] as const);
 export type DemographicBreakdown = (typeof DEMOGRAPHIC_BREAKDOWNS)[number];
 
-/** Demographics `timeframe` (required; replaces `since`/`until`). */
+/**
+ * Demographics `timeframe` (replaces `since`/`until`). Required for every
+ * demographics metric except `follower_demographics_percentage`.
+ */
 export const DEMOGRAPHIC_TIMEFRAMES = Object.freeze([
   'last_14_days',
   'last_30_days',
@@ -561,4 +590,53 @@ export function validateDemographicTimeframe(
     `engaged_audience_demographics is not available for timeframe ${timeframe}; since Graph API v20.0 Instagram serves it only for: ${ENGAGED_AUDIENCE_TIMEFRAMES.join(', ')}. follower_demographics still accepts ${timeframe}.`,
     { kind: 'validation' },
   );
+}
+
+/**
+ * CC-INS-46: refuse a demographics request Graph would reject as a whole.
+ * `follower_demographics_percentage` is served to a Facebook Login profile only
+ * and takes no `timeframe`; the other metrics require one, so the two kinds
+ * cannot share a request. An omitted path is Path A, as in
+ * {@link validateAccountMetricsForPath}.
+ */
+export function validateDemographicRequest(
+  metrics: readonly DemographicMetric[],
+  breakdown: DemographicBreakdown,
+  timeframe: DemographicTimeframe | undefined,
+  authPath: AuthPath | undefined,
+): void {
+  if (metrics.includes('follower_demographics_percentage')) {
+    if (authPath !== 'fb-login') {
+      throw new InstagramError(
+        `follower_demographics_percentage is available with Instagram API with Facebook Login only (an fb-login profile); this profile's auth path is ${authPath ?? 'ig-login'}. Use follower_demographics with a timeframe instead.`,
+        { kind: 'permission' },
+      );
+    }
+    if (metrics.length > 1) {
+      throw new InstagramError(
+        'follower_demographics_percentage cannot be requested together with another demographics metric: it takes no timeframe and the others require one. Request it in a separate call.',
+        { kind: 'validation' },
+      );
+    }
+    if (timeframe !== undefined) {
+      throw new InstagramError(
+        'follower_demographics_percentage does not support timeframe. Leave timeframe out.',
+        { kind: 'validation' },
+      );
+    }
+    return;
+  }
+  if (timeframe === undefined) {
+    throw new InstagramError(
+      `timeframe is required for ${metrics.join(', ')}. Use one of: ${DEMOGRAPHIC_TIMEFRAMES.join(', ')}. Only follower_demographics_percentage is requested without it.`,
+      { kind: 'validation' },
+    );
+  }
+  if (breakdown === 'age,gender') {
+    throw new InstagramError(
+      'Breakdown age,gender is available only for follower_demographics_percentage. Request age and gender in separate calls for the other demographics metrics.',
+      { kind: 'validation' },
+    );
+  }
+  validateDemographicTimeframe(metrics, timeframe);
 }

@@ -374,9 +374,11 @@ test('media_product_type stays an open vocabulary (CC-DATA-6)', () => {
   assert.equal(schema.safeParse({ media_id: 'm1', media_product_type: 42 }).success, false);
 });
 
-test('demographics input requires both breakdown and timeframe', () => {
+test('demographics input requires a breakdown and leaves timeframe to the metric (CC-INS-46)', () => {
   const schema = strictInput(toolByName('instagram_get_audience_demographics'));
-  assert.equal(schema.safeParse({ breakdown: 'age' }).success, false); // no timeframe
+  // One metric refuses `timeframe` and the others need it, so the schema takes
+  // both shapes and the API layer refuses the wrong one before the call.
+  assert.equal(schema.safeParse({ breakdown: 'age' }).success, true);
   assert.equal(schema.safeParse({ timeframe: 'last_30_days' }).success, false); // no breakdown
   assert.equal(schema.safeParse({ breakdown: 'age', timeframe: 'last_30_days' }).success, true);
   assert.equal(schema.safeParse({ breakdown: 'height', timeframe: 'last_30_days' }).success, false); // bad enum
@@ -386,8 +388,8 @@ test('demographics accepts both populations and every published breakdown and ti
   // The engaged-audience population is the whole reason `metrics` is exposed
   // here; a vocabulary that quietly dropped it would leave the caller with the
   // follower base as its only reachable answer, described by a tool that still
-  // advertises the other one. Breakdown and timeframe are the two required
-  // arguments — every documented value has to be reachable.
+  // advertises the other one. Every documented breakdown and timeframe has to
+  // be reachable too.
   const schema = strictInput(toolByName('instagram_get_audience_demographics'));
   const base = { breakdown: 'age', timeframe: 'this_week' };
 
@@ -1020,12 +1022,13 @@ test('the demographics output schema keeps the rows named and both dimensions at
     false,
   );
 
-  // Each of the three fields is load-bearing: the rows are the answer, and the
-  // breakdown/timeframe are what say which question it answers. Optional, a
-  // client fanning out over breakdowns can silently lose the label.
+  // The rows are the answer and the breakdown says which question it answers.
+  // Optional, a client fanning out over breakdowns can silently lose the label.
   assert.equal(schema.safeParse({ breakdown: 'city', timeframe: 'this_month' }).success, false);
   assert.equal(schema.safeParse({ metrics: rows, timeframe: 'this_month' }).success, false);
-  assert.equal(schema.safeParse({ metrics: rows, breakdown: 'city' }).success, false);
+  // CC-INS-46: `timeframe` is the exception, because the percentage metric has
+  // none. The handler test above pins that it is echoed whenever it was sent.
+  assert.equal(schema.safeParse({ metrics: rows, breakdown: 'city' }).success, true);
 });
 
 test('the online-followers output schema requires the metrics array under that name', () => {
@@ -1210,8 +1213,8 @@ test('audience demographics describes the 100-follower floor and that it takes a
   // told reads that error as a broken token or a missing permission.
   assertMentions(
     d,
-    'Requires a timeframe and an account with at least 100 followers; below that threshold ' +
-      'Meta returns an error naming the 100-follower rule.',
+    'Requires a timeframe (except for follower_demographics_percentage) and an account with ' +
+      'at least 100 followers; below that threshold Meta returns an error naming the 100-follower rule.',
   );
 
   assertMentions(
@@ -1777,8 +1780,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
     title: 'Get audience demographics',
     description:
       'Follower / engaged-audience demographics for the operated account ' +
-      '(GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe and an ' +
-      'account with at least 100 followers; below that threshold Meta returns an error naming ' +
+      '(GET /{ig-id}/insights with metric_type=total_value). Requires a timeframe ' +
+      '(except for follower_demographics_percentage) and an account with at least 100 followers; below that threshold Meta returns an error naming ' +
       'the 100-follower rule. Meta returns only the top 45 values of each breakdown and counts ' +
       'only the people it has demographic data for, so the values can sum to less than the ' +
       'follower count. A requested metric Instagram returned no data for is listed in ' +
@@ -1792,16 +1795,26 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           minItems: 1,
           items: {
             type: 'string',
-            enum: ['follower_demographics', 'engaged_audience_demographics'],
+            enum: [
+              'follower_demographics',
+              'engaged_audience_demographics',
+              'follower_demographics_percentage',
+            ],
           },
           description:
             'Which demographic populations to fetch. Defaults to ["follower_demographics"]; ' +
-            '"engaged_audience_demographics" describes the accounts that engaged.',
+            '"engaged_audience_demographics" describes the accounts that engaged. ' +
+            '"follower_demographics_percentage" gives each value as a percentage of the ' +
+            'followers, 0 to 100 and estimated; Meta recommends it over follower_demographics ' +
+            'as more accurate. It is Facebook Login only (refused on an ig-login profile), ' +
+            'takes no timeframe and must be requested alone.',
         },
         breakdown: {
           type: 'string',
-          enum: ['age', 'gender', 'city', 'country'],
-          description: 'The single dimension to break the demographics down by.',
+          enum: ['age', 'gender', 'city', 'country', 'age,gender'],
+          description:
+            'The single dimension to break the demographics down by. "age,gender" crosses the ' +
+            'two and is available only for follower_demographics_percentage.',
         },
         timeframe: {
           type: 'string',
@@ -1814,7 +1827,8 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             'this_week',
           ],
           description:
-            'Required. The window the demographics are computed over (demographics use ' +
+            'Required, except for follower_demographics_percentage, which refuses it. ' +
+            'The window the demographics are computed over (demographics use ' +
             'timeframe, not since/until). Requires an account with at least 100 followers.' +
             ' engaged_audience_demographics accepts only this_month or this_week (Graph API v20.0 dropped the older windows for it); follower_demographics accepts all six.' +
             ' For engaged_audience_demographics Meta defines this_month as the last 30 days and' +
@@ -1822,7 +1836,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
             ' when the account had fewer than 100 engagements in the timeframe.',
         },
       },
-      required: ['breakdown', 'timeframe'],
+      required: ['breakdown'],
       additionalProperties: false,
     },
     outputSchema: {
@@ -1834,7 +1848,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         missingMetrics: { type: 'array', items: { type: 'string' } },
         note: { type: 'string' },
       },
-      required: ['metrics', 'breakdown', 'timeframe'],
+      required: ['metrics', 'breakdown'],
       additionalProperties: false,
     },
   },
@@ -2548,4 +2562,26 @@ test('account insights say follows_and_unfollows needs 100 followers (CC-INS-43)
     describeOf(toolByName('instagram_get_account_insights').input, 'metrics'),
     'follows_and_unfollows is not returned for an account with fewer than 100 followers.',
   );
+});
+
+test("demographics gates the percentage metric on the profile's auth path and sends no timeframe (CC-INS-46)", async () => {
+  const wire = { data: [{ name: 'follower_demographics_percentage', total_value: {} }] };
+  const args = {
+    metrics: ['follower_demographics_percentage'] as const,
+    breakdown: 'age,gender' as const,
+  };
+  const fb = makeCtx({ response: wire, accountId: '5', authPath: 'fb-login' });
+  const res = await toolByName('instagram_get_audience_demographics').handler(args, fb.ctx);
+  assert.equal(fb.calls[0]?.params?.metric, 'follower_demographics_percentage');
+  assert.equal(fb.calls[0]?.params?.breakdown, 'age,gender');
+  assert.equal('timeframe' in (fb.calls[0]?.params ?? {}), false);
+  assert.equal((res.structuredContent as { breakdown?: string }).breakdown, 'age,gender');
+  assert.equal('timeframe' in (res.structuredContent ?? {}), false);
+
+  const ig = makeCtx({ response: wire, accountId: '5', authPath: 'ig-login' });
+  await assert.rejects(
+    async () => toolByName('instagram_get_audience_demographics').handler(args, ig.ctx),
+    (e: unknown) => isInstagramError(e) && e.kind === 'permission',
+  );
+  assert.equal(ig.calls.length, 0);
 });

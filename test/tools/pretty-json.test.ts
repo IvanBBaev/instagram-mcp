@@ -174,6 +174,7 @@ const BASE_ARGS: Record<string, unknown> = {
   username: 'u',
   metric: ['impressions'],
   period: 'day',
+  timeframe: 'this_week',
   since: '2026-01-01',
   until: '2026-01-02',
 };

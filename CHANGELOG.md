@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_list_media` takes `since` and `until` (Unix seconds), so the posts
   of a period can be read without paging back from the newest one. A range that
   ends before it starts is refused before the call.
+- `instagram_get_audience_demographics` accepts
+  `follower_demographics_percentage`: each value as an estimated percentage of
+  the followers, which Meta recommends over the counts (CC-INS-46). It needs an
+  `fb-login` profile, is requested alone and without `timeframe`, and also takes
+  `breakdown: "age,gender"`. `timeframe` is now optional in the tool's schema;
+  the other two metrics still require it and are refused without it.
 - MCP 2026-07-28 on stdio, next to 2025-11-25. The stdio connection now goes
   through the SDK's `serveStdio` entry, which picks the protocol era from the
   client's opening message. A 2026-07-28 client (per-request `_meta` envelope,

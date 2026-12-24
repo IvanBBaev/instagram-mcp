@@ -137,7 +137,8 @@ but v1 clients are still in the field) (CC-DATA-61).
   window cap** — the real bounds are the **90-day retention** for account metrics,
   the default 24 h lookback when `since`/`until` are omitted, and `online_followers`
   covering only the last 30 days. Windowing logic sizes to the 90-day retention;
-  demographics take `timeframe` (not `since`/`until`).
+  demographics take `timeframe` (not `since`/`until`), except
+  `follower_demographics_percentage`, which takes no window at all.
 
 ## 5. API versioning
 

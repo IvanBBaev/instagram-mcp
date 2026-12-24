@@ -277,6 +277,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two credential saves at the same moment in one server no longer lose one
   profile's new token: a save could take the other's lock for an abandoned one
   while it was still being taken or released (CC-CFG-95).
+- `login` refuses a `--profile` without a name, as `--profile "$SHOP"` gives
+  when `SHOP` is unset. It used to store the new token over the `default`
+  profile's (CC-CFG-96).
 - The `instagram_get_media_insights` description says that `likes`, `comments`,
   `views` and `total_interactions` leave ads out while account-level `views`
   and `total_interactions` include them, that `total_*` include ads, and that

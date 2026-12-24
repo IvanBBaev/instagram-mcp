@@ -191,11 +191,12 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): LoginOptions 
         opts.path = normalizePath(value());
         pathOnArgv = true;
         break;
-      case '--profile': {
-        const v = clean(value());
-        if (v !== undefined) opts.profile = v.toLowerCase();
+      case '--profile':
+        // An empty value stays empty for `runLogin` to refuse: read as "not
+        // given", `--profile "$SHOP"` with `SHOP` unset stored the new token
+        // over the default profile's (CC-CFG-96).
+        opts.profile = clean(value())?.toLowerCase() ?? '';
         break;
-      }
       case '--app-id':
         opts.appId = clean(value());
         break;

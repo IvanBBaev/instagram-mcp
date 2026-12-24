@@ -206,6 +206,13 @@ export async function runLogin(argv: string[], deps: LoginDeps = {}): Promise<nu
     stderr(HELP_TEXT);
     return 0;
   }
+  if (opts.profile === '') {
+    stderr(
+      'login: --profile was given without a name — an unset shell variable leaves it empty. ' +
+        'Name the profile, or omit --profile to write the default one.\n',
+    );
+    return 2;
+  }
   if (!PROFILE_NAME.test(opts.profile)) {
     stderr(
       "login: --profile takes only letters, digits, '_', '.' and '-' — a profile stored " +

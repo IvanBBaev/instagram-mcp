@@ -3254,31 +3254,18 @@ test('a flag handed a blank value falls back rather than storing whitespace', as
   assert.equal(seen[0]?.creds.accountId, '178414', 'the id from the exchange is adopted');
 });
 
-test('blank --profile and --redirect-uri fall back to the defaults, not to a literal value', async () => {
-  // Same shell expansion as above, on the two flags whose defaults actually
-  // carry the login. A blank `--profile` that overwrites the default leaves the
-  // token under a profile no reader looks up, so every tool call reports "no
-  // credentials" while the file plainly contains a token. A blank
-  // `--redirect-uri` is worse: the URI is what the browser is sent to AND what
-  // the listener binds, so losing the loopback default breaks the round-trip
-  // outright — and whatever the fallback yields is then sent to Meta as the
-  // registered URI.
+test('a blank --redirect-uri falls back to the default, not to a literal value', async () => {
+  // Same shell expansion as above. The URI is what the browser is sent to AND
+  // what the listener binds, so losing the loopback default breaks the
+  // round-trip outright — and whatever the fallback yields is then sent to Meta
+  // as the registered URI. (A blank `--profile` is refused: CC-CFG-96.)
   const { fetchFn } = igRoutes();
-  const { persist, seen } = fakePersist();
+  const { persist } = fakePersist();
   const { deps, out } = stderrSink();
   let capturedRedirect: string | undefined;
 
   const code = await runLogin(
-    [
-      '--path',
-      'ig',
-      '--app-id=55500',
-      `--app-secret=${APP_SECRET}`,
-      '--profile',
-      '  ',
-      '--redirect-uri',
-      '',
-    ],
+    ['--path', 'ig', '--app-id=55500', `--app-secret=${APP_SECRET}`, '--redirect-uri', ''],
     {
       ...deps,
       env: {},
@@ -3293,11 +3280,6 @@ test('blank --profile and --redirect-uri fall back to the defaults, not to a lit
   );
 
   assert.equal(code, 0);
-  assert.equal(
-    seen[0]?.profile,
-    'default',
-    'a blank --profile leaves the default profile in place',
-  );
   assert.equal(capturedRedirect, DEFAULT_REDIRECT_URI);
   assert.equal(
     authorizeUrlFrom(out()).searchParams.get('redirect_uri'),
@@ -4324,6 +4306,28 @@ test('a profile name the env file cannot hold is refused before any network call
         'under any other name could never be loaded back from the credentials file.\n',
     );
     assert.deepEqual(steps, [], name);
+  }
+});
+
+test('login refuses a --profile without a name instead of writing the default profile (CC-CFG-96)', async () => {
+  const base = ['--path', 'ig', '--app-id=55500', `--app-secret=${APP_SECRET}`];
+  for (const tail of [
+    ['--profile', ''],
+    ['--profile', '  '],
+    ['--profile='],
+    ['--profile'],
+    ['--profile=biz', '--profile='],
+  ]) {
+    const { deps, out, steps } = mustStopAtParsing();
+    const label = JSON.stringify(tail);
+    assert.equal(await runLogin([...base, ...tail], deps), 2, label);
+    assert.equal(
+      out(),
+      'login: --profile was given without a name — an unset shell variable leaves it empty. ' +
+        'Name the profile, or omit --profile to write the default one.\n',
+      label,
+    );
+    assert.deepEqual(steps, [], label);
   }
 });
 

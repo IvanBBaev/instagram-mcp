@@ -66,7 +66,7 @@
 - 2026-11-19 `fa4fb68` — 86.5 %, 34.6 h left (+0.8 pp; R8 `blocked-owner`→`done` — the owner submitted the plugin to Anthropic's directory on 2026-11-19 after `claude plugin validate --strict` came back clean; the listing awaits Anthropic's review)
 <!-- release-progress:end -->
 
-## Current state (updated 2026-10-10)
+## Current state (updated 2026-12-25)
 
 Status vocabulary used throughout this file and [workplan.md](workplan.md):
 **DONE** · **PARTIAL** (some of it shipped, rest named below) · **BLOCKED**
@@ -79,42 +79,34 @@ Status vocabulary used throughout this file and [workplan.md](workplan.md):
 | M2 Publishing + write safety | **PARTIAL** | Code shipped (containers, composites, journal, login/refresh CLIs) and D3 elicitation landed 2026-07-29. **Left: live verification only** — no real post has ever been published. |
 | M3 Moderation | **PARTIAL** | 9 comment tools (the comment toggle moved from `media` to `comments` on 2026-09-30, CC-PROC-9) + the `IG_ALLOW_DESTRUCTIVE` double gate shipped and unit-tested; no live moderation run. |
 | M4 Insights & discovery | **PARTIAL** | Insights shipped, never verified against real metrics. `discovery` is implemented and registered; its gating probe (T-E3) cannot run without live Path-B credentials, so the gate was **decided without it on 2026-07-29** — the package stays, reversibly. See the decision block below. |
-| M5 Distribution | **PARTIAL** | Artifacts exist (README autogen + sync test, SECURITY.md, CHANGELOG.md, release checklist, stability.md, setup guide, troubleshooting, `server.json`, MCPB `manifest.json`, `.cjs` launcher, release workflow, and — from 2026-07-29, completed 2026-08-07 — `plugins/instagram-mcp-ai/.claude-plugin/plugin.json` **plus** `.claude-plugin/marketplace.json`, both schema-validated and contract-tested). **One of four channels has shipped:** `instagram-mcp-ai@0.7.0` went to npm with build provenance on 2026-08-25, and `0.8.0` followed on 2026-10-13, each published by the release workflow from its GitHub Release. The MCPB bundle was attached to the `v0.8.0` GitHub Release on 2026-11-14, and the plugin was submitted to Anthropic's directory on 2026-11-19 (review pending). **Not done:** the MCP-registry submission, and clean-machine install testing of any channel (the npm tarball and the MCPB bundle were install-tested locally on 2026-10-10, after the SDK v2 migration — see below — which is not the same thing). Those are outward, irreversible acts awaiting an explicit go-ahead. |
+| M5 Distribution | **PARTIAL** | Artifacts exist (README autogen + sync test, SECURITY.md, CHANGELOG.md, release checklist, stability.md, setup guide, troubleshooting, `server.json`, MCPB `manifest.json`, `.cjs` launcher, release workflow, and — from 2026-07-29, completed 2026-08-07 — `plugins/instagram-mcp-ai/.claude-plugin/plugin.json` **plus** `.claude-plugin/marketplace.json`, both schema-validated and contract-tested). **One of four channels has shipped:** `instagram-mcp-ai@0.7.0` went to npm with build provenance on 2026-08-25, and `0.8.0` followed on 2026-10-13, each published by the release workflow from its GitHub Release. The MCPB bundle was attached to the `v0.8.0` GitHub Release on 2026-11-14, and the plugin was submitted to Anthropic's directory on 2026-11-19 (review pending). **Not done:** the MCP-registry submission, an outward act awaiting an explicit go-ahead, and the last install test: the MCPB bundle inside Claude Desktop. The npm package, the unzipped bundle and the plugin were tested in clean environments on 2026-10-31 and 2026-11-08 (see below). |
 | M6 Messaging | **NOT STARTED — design review answered DEFER** | Review written: [messaging.md](messaging.md). Verdict **DEFER (NO-GO for v1)**; the conditions that would flip it are listed there. |
 
-**Where the project stands (2026-10-13).** `instagram-mcp-ai` 0.8.0 is on npm as
+**Where the project stands (2026-12-25).** `instagram-mcp-ai` 0.8.0 is on npm as
 `latest` since 2026-10-13 (tag `v0.8.0`, published with provenance by the release
 workflow); 0.7.0 was the first publish, on 2026-08-25. The MCP-registry submission
 (workplan T-R5) remains an outward act that waits on the owner; the MCPB bundle
 (T-R6) was attached to the `v0.8.0` release on 2026-11-14, and the plugin (T-R8)
-was submitted to Anthropic's directory on 2026-11-19. Audit waves 18
-and 19 have run since 0.7.0, and on 2026-09-30 every recorded owner-decision
-recommendation was applied — the [corner-cases.md](corner-cases.md) §10 register
-plus the wave-18/19 rows (see item 6 of the open-question register below). On
-2026-10-10 the server moved to the MCP TypeScript SDK v2
-(`@modelcontextprotocol/server` + `@modelcontextprotocol/node`, zod 4) and to
-dotenv 18; the tool surface did not change with either. The surface is **29 tools**
-(`instagram_list_stories` joined `media`, CC-DATA-119; the comment toggle moved to
-`comments`, CC-PROC-9): 26 under the default `core` profile, 16 under `reader`, 22
-under `publisher`. Those are the full-surface counts; a deployment with Path A
-credentials only drops the four `fb-login`-only tools, so it sees 25 / 12 / 21
-(and 25 under `all`). Since then (2026-10-10) the production dependency advisories
-were cleared, audit wave 20 fixed CC-AUTH-79 (Path-B calls are re-signed on every
-retry and slot wait), and the server moved to the MCP TypeScript SDK v2 — the tool
-surface is unchanged, but the published JSON Schemas changed shape (see
-`CHANGELOG.md` `[Unreleased]`). The suite is at 2603 tests (2026-10-22), all passing on a clean
-checkout, with 100% coverage on every axis, and every module has been through
-mutation testing. The CC-CFG-69 canary still trips twice in the primary working
-tree, on the stray `./   /` directory that is still there — an owner action (delete
-the directory), not a code defect.
+was submitted to Anthropic's directory on 2026-11-19. Every recorded
+owner-decision recommendation has been applied — the
+[corner-cases.md](corner-cases.md) §10 register plus the wave-18/19 rows (see
+item 6 of the open-question register below). The server runs on the MCP
+TypeScript SDK v2 (`@modelcontextprotocol/server` + `@modelcontextprotocol/node`,
+zod 4) and dotenv 18 since 2026-10-10.
 
-**1.0.0 readiness (pass of 2026-10-22).** The offline prep for the cut is done:
+`main` is ahead of 0.8.0: `CHANGELOG.md` `[Unreleased]` lists what ships next. The
+surface on `main` is **35 tools**: 31 under the default `core` profile, 21 under
+`reader`, 27 under `publisher`. Those are the full-surface counts; a deployment
+with Path A credentials only drops the eight `fb-login`-only tools, so it sees
+27 / 14 / 23 (and 27 under `all`). The suite is at 2964 tests, all passing, with
+100% coverage on every axis.
+
+**1.0.0 readiness (pass of 2026-12-25).** The offline prep for the cut is done:
 [stability.md](stability.md) §4 reviews what the 1.0.0 promise binds, and
 [release-checklist.md](release-checklist.md) §"1.0.0 cut readiness" walks every
-step. The verdict is **not cuttable**: CI on the last pushed `main` commit is red
-on Windows (and one macOS/Node 22 test) although the local gate is green, no live
-run has happened, and the outward steps wait on the owner. T-04 was signed off
-on 2026-10-30.
+step, including a version bump rehearsed in a throwaway clone. CI on `main` is
+green and T-04 was signed off on 2026-10-30. The verdict is still **not
+cuttable**: no live run has happened, and the outward steps wait on the owner.
 
 After the SDK v2 and dotenv 18 bumps, both distributable artifacts were
 install-tested **locally** on 2026-10-10 (nothing published): the `npm pack`
@@ -122,7 +114,7 @@ tarball installed with `--omit=dev` into an empty directory pulls only the four
 declared runtime dependencies and their own, and its `instagram-mcp-ai` bin, like
 the rebuilt MCPB bundle ([mcpb-install.md](mcpb-install.md)), answers
 `initialize` and `tools/list` over stdio with nothing on stdout before
-`initialize`, no network request at startup, the per-profile counts above, the
+`initialize`, no network request at startup, the per-profile counts of that build, the
 usage exits (`--help` 0, an unknown subcommand or stray argument 2), and the HTTP
 transport's bearer check. No defect turned up. None of that changes a milestone
 status below: M1–M4 stay **PARTIAL** because each exit gate names a live account,

@@ -105,6 +105,16 @@ export default tseslint.config(
       'no-console': 'off',
       // node:test `test()` returns a promise callers intentionally don't await.
       '@typescript-eslint/no-floating-promises': 'off',
+      // `fc.assert` is asynchronous since fast-check 5, and the rule above is off:
+      // without `await` a failing property would not fail the test it is in.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: '`await` every `fc.assert(...)`: it returns a promise.',
+        },
+      ],
       // Mock `IgRequestFn` seams are typed `=> Promise<T>` and written `async`
       // for readability even when they have no internal `await`.
       '@typescript-eslint/require-await': 'off',

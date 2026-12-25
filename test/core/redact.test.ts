@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   createRedactor,
   processSecrets,
@@ -159,8 +159,8 @@ const alnum = fc
   )
   .map((chars) => chars.join(''));
 
-test('property: a registered secret never survives redaction, and input never mutates', () => {
-  fc.assert(
+test('property: a registered secret never survives redaction, and input never mutates', async () => {
+  await fc.assert(
     fc.property(alnum, fc.string(), (secret, filler) => {
       registerSecret(secret);
       const redact = createRedactor();
@@ -1074,9 +1074,9 @@ const shapeText = fc
   )
   .map((pieces) => pieces.join(''));
 
-test('property: the IG exemption masks exactly what the lookbehind it replaced did (CC-DATA-121)', () => {
+test('property: the IG exemption masks exactly what the lookbehind it replaced did (CC-DATA-121)', async () => {
   const redact = createRedactor();
-  fc.assert(
+  await fc.assert(
     fc.property(shapeText, (text) => {
       assert.equal(redact(text), lookbehindShapes(text));
     }),

@@ -5,7 +5,7 @@
  */
 import { after as afterAll, test } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { InstagramError } from '../../src/core/types.js';
 import { MAX_RECORDED_EXPIRY_SEC } from '../../src/core/time.js';
 import type { IgRequestFn, IgRequestOptions } from '../../src/core/types.js';
@@ -189,7 +189,7 @@ test('getAccount property — every profile field and the igId travel verbatim, 
   // pass-through for every field and the path at once.
   const anyString = nonFixedPointString;
   await fc.assert(
-    fc.asyncProperty(
+    fc.property(
       anyString,
       fc.record({
         id: anyString,
@@ -428,7 +428,7 @@ test('listLinkedAccounts property — page and IG ids and names travel verbatim,
   // into their config, and it is not the one Graph will recognise.
   const anyString = nonFixedPointString;
   await fc.assert(
-    fc.asyncProperty(
+    fc.property(
       fc.record({ pageId: anyString, pageName: anyString, igId: anyString, igUsername: anyString }),
       async (w) => {
         const { req } = stubReq(() => ({
@@ -631,7 +631,7 @@ test('debugToken property — the inspected token is sent verbatim, never normal
   // `doctor` then reports validity and scopes for a token nobody holds.
   const anyString = nonFixedPointString;
   await fc.assert(
-    fc.asyncProperty(anyString, async (inputToken) => {
+    fc.property(anyString, async (inputToken) => {
       const { req, calls } = stubReq(() => ({}));
 
       await debugToken(req, { inputToken });
@@ -1150,7 +1150,7 @@ test('summarizeTokenExpiry: the bounds of the recorded-expiry range are still re
   assert.equal(min.expiresAt, '1970-01-01T00:00:01.000Z');
 });
 
-test('summarizeTokenExpiry: property — no finite or non-finite number input can make it throw', () => {
+test('summarizeTokenExpiry: property — no finite or non-finite number input can make it throw', async () => {
   // The contract is total over `number`, not over the handful of values listed
   // above. `expires_at` is wire data and `nowMs`/`refreshAfterDays` come from a
   // clock and operator config, so the only defensible guarantee is that NO
@@ -1161,7 +1161,7 @@ test('summarizeTokenExpiry: property — no finite or non-finite number input ca
     fc.constantFrom(NaN, Infinity, -Infinity, 0, -0, 8.64e12, -8.64e12),
     fc.integer().map((n) => n * 1e9),
   );
-  fc.assert(
+  await fc.assert(
     fc.property(anyDouble, anyDouble, anyDouble, (expiresAtSec, nowMs, refreshAfterDays) => {
       const s = summarizeTokenExpiry({ expiresAtSec, nowMs, refreshAfterDays });
       // Whatever it answers must be a state callers actually switch on, and any

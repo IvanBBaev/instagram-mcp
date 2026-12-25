@@ -21,7 +21,7 @@ that pin as well.
 
 ## Reality check — two channels of four have shipped, one is in review
 
-As of 2026-11-19:
+As of 2026-12-25:
 
 - **npm — published.** `instagram-mcp-ai@0.8.0` is `latest`, with build provenance,
   published by `.github/workflows/release.yml` from the `v0.8.0` GitHub Release
@@ -42,29 +42,30 @@ Tags `v0.7.0` and `v0.8.0` are cut, each with a dated `CHANGELOG.md` section. Th
 npm lane below has been exercised twice, end to end, and the MCPB step once; the
 directory submission has been made; the registry step has not.
 
-## 1.0.0 cut readiness — pass of 2026-10-22
+## 1.0.0 cut readiness — pass of 2026-12-25
 
-A local, offline pass over every step below for the `1.0.0` cut, at `46e6eb5`
-(`0.8.0` plus `[Unreleased]`). Nothing was bumped, tagged, pushed or published.
+A pass over every step below for the `1.0.0` cut, at `e8c0dba`
+(`0.8.0` plus `[Unreleased]`), with the version bump rehearsed in a throwaway
+clone. In this repo nothing was bumped or tagged, and nothing was published.
 `1.0.0` is the field-validated release ([roadmap.md](roadmap.md), release
 target), so a step that needs the live platform is a blocker, not a formality.
 
 | Step | State | Evidence or blocker |
 |---|---|---|
-| 1 Quality gate | **local green, CI red** | `npm run check` passes locally: 2603/2603 tests, 100% on all four coverage axes, 0 runtime advisories. The CI run on the last pushed `main` commit (`3088d8e`, run `38321727348`) **failed**: `check` on windows-latest (Node 22 and 24) fails the journal-diagnosis, token-store read, CC-CFG-69 home, catalogue-preamble and HTTP SIGTERM tests, and macos-latest/Node 22 fails "the temp file is brought to 0600 whatever the ambient umask". `main` has been red on CI since at least `ad39305` (2026-10-10). The 18 local commits since `3088d8e` have not been through CI. |
+| 1 Quality gate | green | `npm run check` passes locally: 2951/2951 tests, 100% on all four coverage axes. CI run `51700242537` on `e8c0dba` is green, after a rerun of one macOS job that never got a runner. No open CodeQL alerts. |
 | 2 Advisories | green | `npm audit --omit=dev`: 0 vulnerabilities. |
 | 3 Live validation | **blocked — live** | No probe has ever run against Meta (E2, E3, E4, AUTH-LIVE, INS-LIVE). M1–M4 stay PARTIAL. |
-| 4–5 Version bump | ready, not done | Only after the blockers clear; the drift test covers all six copies. |
+| 4–5 Version bump | rehearsed, not done | In the clone at `1.0.0`: 2950/2951 tests with the six manifest copies bumped. The one failure was `SERVER_VERSION` in `src/index.ts`, which step 5 did not list then; with it bumped, its test file passes (64/64). `npm publish --dry-run` succeeds (145 files, 486.5 kB). `server.json` validates against the registry schema. |
 | 6 Changelog | ready | `[Unreleased]` holds every user-facing change since `0.8.0`; one entry (`userTags`, CC-PUB-61) is breaking under [stability.md](stability.md) §1 and must ship in `1.0.0` itself. |
 | 7–8 Tag, npm | **[human]** | Not started. `0.8.0` is `latest` on npm. |
-| 9–11 Registry, MCPB, plugin listing | **[human]** | Step 10 done for 0.8.0 (2026-11-14: bundle attached to the `v0.8.0` release). Step 11 submitted 2026-11-19 (directory review pending, R8). Step 9 waits on the owner's registry login (R5). |
+| 9–11 Registry, MCPB, plugin listing | **[human]** | Step 10 done for 0.8.0 (2026-11-14: bundle attached to the `v0.8.0` release); the rehearsed `1.0.0` bundle builds, validates and starts, reporting `1.0.0` and 27 tools on Path A with `all`. Step 11 submitted 2026-11-19 (directory review pending, R8). Step 9 waits on the owner's registry login (R5). |
 | 12 Install tests | **partial — human** | 2026-10-31, in fresh `node:22`/`node:24` containers: the published `0.8.0` via `npx`, the HEAD tarball and the unzipped MCPB bundle (no network) all answer `initialize` + `tools/list`. The plugin installs from the GitHub marketplace into an empty Claude Code config. 2026-11-08, in a fresh `node:22` container: Claude Code stored a dummy token through `claude plugin configure` and started the plugin's server with it (`claude mcp list`: connected); the same run on macOS stored the token in its own login keychain item and connected too. Still open: the MCPB inside Claude Desktop and the registry entry (INSTALL). |
 | Stability promise | decided | [stability.md](stability.md) §4: the tool surface is ready to bind. On 2026-10-31 the owner decided that `1.0.0` also binds the `IG_*` variables, the CLI surface and profile membership, and that a Graph-version move is classified by its effect on the surface, with Meta-side retirements as a named minor. |
 | Gate D sign-off | done | T-04 (D1–D3) signed off on 2026-10-30. |
 
-**Verdict: not cuttable.** What stands between this tree and `1.0.0`: a green CI
-matrix on the release commit, the live runs and the fixes they surface, and the
-owner's go-ahead for the outward steps 7–11.
+**Verdict: not cuttable yet.** What stands between this tree and `1.0.0`: the live
+runs and the fixes they surface, and the owner's go-ahead for the outward steps
+7–11.
 
 ## Legend
 
@@ -128,7 +129,7 @@ owner's go-ahead for the outward steps 7–11.
 
 4. **Bump the version in `package.json`.** Choose the semver increment from the
    nature of the changes (tool rename = breaking; see the stability policy).
-5. **Propagate the version.** There are **six** places it is written, not four —
+5. **Propagate the version.** There are **seven** places it is written, not four —
    the plugin channel alone holds three of them:
    - `server.json` — top-level `version` **and** `packages[].version`
    - `manifest.json` (MCPB) — `version`
@@ -136,8 +137,18 @@ owner's go-ahead for the outward steps 7–11.
      `instagram-mcp-ai@<version>` in `mcpServers.instagram.args`
    - `.claude-plugin/marketplace.json` — `plugins[0].version`, the version shown
      in the install listing before anything is fetched
+   - `src/index.ts` — `SERVER_VERSION`, the version the server reports to a client
+
    The drift test asserts the four *channels* agree and separately checks the two
-   extra copies (the `npx` pin and the marketplace entry) — do not skip it.
+   extra copies (the `npx` pin and the marketplace entry). `SERVER_VERSION` is
+   checked by [`test/index.test.ts`](../test/index.test.ts) instead. Step 1 ran
+   before the bump, so **run `npm run check` again after it**: the release workflow
+   runs the same gate, but only once the tag is already public.
+
+   Also update the pages that name the current version in prose: the status notes in
+   [`README.md`](../README.md) and [plugin-install.md](plugin-install.md), the
+   package table in the README, the three version labels in `docs/index.html`, and
+   the `npx` examples.
 6. **Update the changelog.** In [`CHANGELOG.md`](../CHANGELOG.md), move the
    `## [Unreleased]` entries into a new `## [x.y.z] - YYYY-MM-DD` section, reset
    `Unreleased` to empty, and fix up the link references (add the tag-compare link
@@ -184,8 +195,9 @@ owner's go-ahead for the outward steps 7–11.
       marketplace file was why.
     - **The `npx` pin needs step 8 to have landed.**
       `plugins/instagram-mcp-ai/.claude-plugin/plugin.json` launches `npx -y instagram-mcp-ai@<version>`,
-      so the matching npm version must exist first. For `0.8.0` it does; what
-      remains is the listing itself and an install by a real Claude Code client.
+      so the matching npm version must exist first. For `0.8.0` it does, and
+      Claude Code has installed and started it from this repo; what remains is the
+      directory listing.
 
     - **Anthropic's directory.** Submitted by the owner from the developer portal
       at `claude.ai/directory/manage` (paid claude.ai plan). Before submitting, run
@@ -195,7 +207,7 @@ owner's go-ahead for the outward steps 7–11.
       save or submission, so it must be on the default branch before then.
 
     See [plugin-install.md](plugin-install.md) for the operator-facing page,
-    including how a credential reaches a server whose manifest declares none.
+    including how the token reaches the server.
 
 ## Post-publish verification
 

@@ -30,9 +30,11 @@ and can be obtained/refreshed with a built-in CLI.
 > live Instagram account by CI** — the suite is offline by construction, so what
 > is proven is behaviour against recorded Graph shapes, not against Meta's live
 > responses. That, not missing functionality, is what separates `0.8.0` from
-> `1.0.0`. The MCP-registry entry, the MCPB bundle and the plugin-marketplace
-> listing are separate submissions and are not live yet. The documents under
-> [`docs/`](docs/) are the source of truth for the design.
+> `1.0.0`. The [MCPB bundle](docs/mcpb-install.md) is attached to the `v0.8.0`
+> GitHub Release and the [Claude Code plugin](docs/plugin-install.md) installs
+> from this repo; the plugin's listing in Anthropic's directory is in review, and
+> the MCP-registry entry is not live yet. The documents under [`docs/`](docs/)
+> are the source of truth for the design.
 
 **Contents:** [What it does](#what-it-does) · [Requirements](#requirements) ·
 [Quickstart](#quickstart) · [Setup](#setup) ·
@@ -381,7 +383,7 @@ client that supports MCP elicitation is asked to confirm each applied write.
 
 | Item | Value |
 | ---- | ----- |
-| npm package | [`instagram-mcp-ai`](https://www.npmjs.com/package/instagram-mcp-ai) *(published; latest `0.7.0`)* |
+| npm package | [`instagram-mcp-ai`](https://www.npmjs.com/package/instagram-mcp-ai) *(published; latest `0.8.0`)* |
 | GitHub repository | [`IvanBBaev/instagram-mcp`](https://github.com/IvanBBaev/instagram-mcp) |
 | MCP registry name | `io.github.IvanBBaev/instagram-mcp-ai` |
 | Language / runtime | TypeScript (ESM), Node.js ≥ 22 |

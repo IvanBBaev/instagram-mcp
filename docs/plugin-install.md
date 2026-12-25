@@ -6,30 +6,20 @@
 > are on **Claude Desktop** rather than Claude Code, you want the bundle instead —
 > [`mcpb-install.md`](mcpb-install.md).
 >
-> **Status: `[not listed]`.** Both manifests
-> ([`../plugins/instagram-mcp-ai/.claude-plugin/plugin.json`](../plugins/instagram-mcp-ai/.claude-plugin/plugin.json) and
-> [`../.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json)) are authored
-> in-tree, validate against their published JSON schemas, and are locked by the
-> four-channel version-drift test
-> ([`../test/release/version-consistency.test.ts`](../test/release/version-consistency.test.ts))
-> plus a manifest-contract test
-> ([`../test/release/plugin-manifest.test.ts`](../test/release/plugin-manifest.test.ts)).
+> **Status: installable from this repo; directory listing in review.** The repo is its own
+> single-plugin marketplace
+> ([`../.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json)), and the
+> plugin manifest
+> ([`../plugins/instagram-mcp-ai/.claude-plugin/plugin.json`](../plugins/instagram-mcp-ai/.claude-plugin/plugin.json))
+> pins `npx -y instagram-mcp-ai@0.8.0`, which has been on npm since 2026-10-13. The plugin
+> was submitted to Anthropic's directory on 2026-11-19 and awaits review; until it is
+> listed there, add this repo as a marketplace (Step 1a).
 >
-> The blocker that used to sit here — **no npm package** — was **cleared** on
-> 2026-08-25, when `instagram-mcp-ai@0.7.0` was published. The pin moves with every
-> release, though: the in-tree manifest now pins `npx -y instagram-mcp-ai@0.8.0`, the
-> version prepared in this tree, and until 0.8.0 is published an install from this tree
-> fails at launch with an npm 404. The pin resolves again once that release is on npm.
-> (An earlier revision also listed "no marketplace" as a blocker; that too is fixed —
-> `.claude-plugin/marketplace.json` lists this plugin with
-> `"source": "./plugins/instagram-mcp-ai"`, so the repo is its own single-plugin
-> marketplace.)
->
-> What is left is **listing**, not building: the repo has not been submitted to any
-> plugin marketplace beyond itself, and **no install has ever been executed by a real
-> Claude Code client** — the `${user_config.IG_ACCESS_TOKEN}` interpolation is
-> schema-valid and unit-asserted, never run. Treat the flow below as the intended one,
-> **not** a verified transcript.
+> What has been run with a real Claude Code client: an install from the GitHub marketplace
+> into an empty configuration (2026-10-31), and a start of the server with a stored
+> placeholder token, in a Linux container and on macOS, where the token went into the
+> login keychain (2026-11-08); `claude mcp list` reported it connected both times. What has
+> **not** been run is a tool call that returns real Instagram data through the plugin.
 >
 > For the complete Meta-app walkthrough (creating the app, adding the Instagram product,
 > roles/testers, scopes, App Review reality) and for how to obtain a token at all, see
@@ -138,26 +128,24 @@ The two names are **not** the same string and are easy to swap by accident:
 marketplace's `name` in `marketplace.json` — the catalog, not the plugin. The install
 prompts for `IG_ACCESS_TOKEN` at this point, per `userConfig`.
 
-> The launcher runs whatever version the manifest pins, so it has a real package to run
-> only once that version is on npm — `0.7.0` is; the `0.8.0` this tree pins is not yet.
-> What has **not** happened yet at all is an install executed by a real Claude Code
-> client — see the status banner.
+> The launcher runs exactly the version the manifest pins, so an install works only once
+> that version is on npm. `0.8.0`, the current pin, is.
 
 ### 1b. From a local clone — for trying the plugin without a marketplace
 
 Claude Code can also load a plugin directly from a directory for the duration of a
 session, without any marketplace, via the `--plugin-dir` command-line flag (there is a
-`--plugin-url` sibling). A session-loaded plugin shows up in the `/plugin` interface but
-has no installed record, so a plain `claude plugin list` will not show it.
+`--plugin-url` sibling that takes the URL of a plugin `.zip`):
 
-> **`[unverified]`** — the Claude Code CLI was not available in the environment this page
-> was written in, so the flag's exact argument shape (whether it takes the plugin
-> directory itself or a parent directory containing plugins, and whether it may be
-> repeated) **was not confirmed against `claude --help`**. Check
-> `claude --help` on your machine before relying on it. What *is* confirmed from this
-> repo is the layout the flag would be pointed at: the manifest is at
-> `<repo>/plugins/instagram-mcp-ai/.claude-plugin/plugin.json`, i.e. the plugin root is
-> `<repo>/plugins/instagram-mcp-ai`, not the repo root.
+```bash
+claude --plugin-dir <repo>/plugins/instagram-mcp-ai
+```
+
+Point it at the plugin root, `<repo>/plugins/instagram-mcp-ai`, not at the repo root. The
+flag also accepts a `.zip` or a folder of plugins, and may be repeated. A session-loaded
+plugin has no installed record, so a plain `claude plugin list` does not show it;
+`claude --plugin-dir <path> plugin list` lists it under "Session-only plugins" (checked
+with Claude Code 2.1.355).
 
 Either way, remember the manifest still runs `npx -y instagram-mcp-ai@<version>` — the
 **published** npm package, not your clone. To exercise unreleased code from a clone, skip
@@ -210,7 +198,7 @@ atomically with `chmod 0600` on POSIX, printing no secret. The npm package is pu
 so `npx` runs it without a clone:
 
 ```bash
-IG_APP_ID=... IG_APP_SECRET=... npx -y instagram-mcp-ai@0.7.0 login --path ig
+IG_APP_ID=... IG_APP_SECRET=... npx -y instagram-mcp-ai@0.8.0 login --path ig
 ```
 
 From a clone, `npm install && npm run build` and then
@@ -306,22 +294,11 @@ is a few kilobytes and no install runs. A release-gate test
 ([`../test/release/plugin-manifest.test.ts`](../test/release/plugin-manifest.test.ts))
 keeps any `package.json` out of the plugin root.
 
-## What has to happen before this page loses its status banner
+## What is still open
 
-1. ~~The repo gains a `.claude-plugin/marketplace.json` listing this plugin.~~ **Done** —
-   the catalog exists, validates against its schema, and names the pair
-   `instagram-mcp-ai@instagram-mcp`.
-2. `instagram-mcp-ai` is published to npm at the version the manifest pins. Done once
-   for `0.7.0` (2026-08-25); it has to hold again for every release, and the `0.8.0`
-   this tree pins is not published yet.
-3. The verified `--plugin-dir` invocation is filled into Step 1b, replacing the
-   `[unverified]` note.
-4. A clean-machine install test is run: `/plugin marketplace add`, `/plugin install`,
-   answer the `IG_ACCESS_TOKEN` prompt, start Claude Code, confirm the server connects and
-   a read tool returns real data. In particular, confirm the prompted value really does
-   reach the server through `${user_config.IG_ACCESS_TOKEN}` — that interpolation is
-   schema-valid and unit-asserted in-tree, but it has never been executed by a real client.
+1. Anthropic's review of the directory submission of 2026-11-19.
+2. A read tool that returns real data through the plugin, which needs a live token.
 
-Until then, use the **npm/`npx` client-config route** in
+If you would rather not use the plugin, take the **npm/`npx` client-config route** in
 [`../README.md`](../README.md#quickstart) — same server, same tools, credentials in your
 own `.mcp.json`.

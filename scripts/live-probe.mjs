@@ -65,6 +65,10 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Small page size: a probe needs shape, not volume, and calls cost quota. */
 const PAGE_LIMIT = 5;
+/** `media-page` reads further back, so it can find a reel and three dated posts. */
+const SUBSTRATE_LIMIT = 25;
+/** Reels asked for the cross-posting metrics: some are shared to Facebook, some not. */
+const REEL_SAMPLE = 3;
 
 /** Media fields the read lane needs to pick substrate for the later lanes. */
 const MEDIA_FIELDS = 'id,media_type,media_product_type,timestamp,comments_count,is_comment_enabled';
@@ -103,6 +107,28 @@ const TIMEZONE_PROBE_DAYS = 3;
 
 /** Per-endpoint sanitizer policy widenings (see test/helpers/sanitize.ts). */
 const INSIGHTS_OVERRIDES = { name: 'keep' };
+/**
+ * For probes that make several calls and record each as `{ request, response }`.
+ * `request` is a label this script writes, never an id or a value from Meta.
+ */
+const ANSWERS_OVERRIDES = { request: 'keep', response: 'recurse' };
+const INSIGHTS_ANSWERS_OVERRIDES = { ...ANSWERS_OVERRIDES, ...INSIGHTS_OVERRIDES };
+/** Age, gender and follower-type labels: Meta's own vocabulary over aggregates. */
+const BREAKDOWN_OVERRIDES = {
+  ...INSIGHTS_ANSWERS_OVERRIDES,
+  dimension_keys: 'keep',
+  dimension_values: 'keep',
+};
+/** Path B only media fields; duplicates FB_LOGIN_MEDIA_FIELDS in src/api/media.ts. */
+const FB_LOGIN_MEDIA_FIELDS = [
+  'reposts_count',
+  'saved_count',
+  'shares_count',
+  'total_like_count',
+  'total_comments_count',
+  'total_views_count',
+  'media_audio_type',
+];
 const ALT_TEXT_OVERRIDES = { alt_text: 'text' };
 const IDENTITY_OVERRIDES = { account_type: 'keep' };
 const TOKEN_OVERRIDES = { expires_in: 'keep', token_type: 'keep' };
@@ -289,6 +315,69 @@ async function attempt(fn) {
 /** Sleep without pulling in the injectable clock — this is wall time, not logic. */
 function pause(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Error kinds that are Meta's answer to the question, not a failure to ask it. */
+const ANSWER_KINDS = new Set(['permission', 'validation']);
+
+/**
+ * One call whose refusal is as much an answer as its data. Anything else — a
+ * rate limit, a dead token, a 5xx — is rethrown, so the probe FAILs instead of
+ * recording "refused" for a question Meta never considered.
+ */
+async function ask(io, label, request) {
+  const r = await attempt(() => io.req(request));
+  if (r.ok) return { label, ok: true, value: r.value };
+  if (!ANSWER_KINDS.has(io.errorKind(r.err))) throw r.err;
+  return { label, ok: false, error: io.errorLabel(r.err), value: io.errorEvidence(r.err) };
+}
+
+/**
+ * Ask for a comma-separated list (`metric` or `fields`) in one call. One bad
+ * name fails the whole call, so on a refusal each name is asked for alone:
+ * that tells which of them Meta serves.
+ */
+async function askList(io, { label, path, param, names, params = {} }) {
+  const call = (list) =>
+    ask(io, `${label} ${param}=${list.join(',')}`, {
+      method: 'GET',
+      path,
+      params: { ...params, [param]: list.join(',') },
+    });
+  const all = await call(names);
+  if (all.ok || names.length === 1) return [all];
+  const answers = [all];
+  for (const name of names) answers.push(await call([name]));
+  return answers;
+}
+
+/** What a served response carries: metric names, or the field names on its items. */
+function servedNames(value) {
+  const items = Array.isArray(value?.data) ? value.data : [value];
+  const names = items.flatMap((item) =>
+    typeof item?.name === 'string' ? [item.name] : Object.keys(item ?? {}),
+  );
+  return [...new Set(names)].filter((name) => name !== 'id');
+}
+
+/** The finding and the evidence of a probe that made several {@link ask} calls. */
+function reportAnswers(answers, extra = '') {
+  const lines = answers.map((a) => {
+    if (!a.ok) return `${a.label}: REFUSED (${a.error})`;
+    return `${a.label}: accepted, returned ${servedNames(a.value).join(', ') || 'no data'}`;
+  });
+  return {
+    finding: lines.join('; ') + (extra === '' ? '.' : `. ${extra}`),
+    evidence: answers.map((a) => ({ request: a.label, response: a.value })),
+  };
+}
+
+/** The media on one page as `{ id, sec }`, newest first; undated items are left out. */
+function datedMedia(items) {
+  return items
+    .map((m) => ({ id: m?.id, sec: Math.floor(Date.parse(m?.timestamp) / 1000) }))
+    .filter((m) => typeof m.id === 'string' && Number.isFinite(m.sec))
+    .sort((a, b) => b.sec - a.sec);
 }
 
 // --- Lanes ------------------------------------------------------------------
@@ -495,13 +584,18 @@ const PROBES = [
       const raw = await io.req({
         method: 'GET',
         path: `/${ctx.igId}/media`,
-        params: { fields: MEDIA_FIELDS, limit: PAGE_LIMIT },
+        params: { fields: MEDIA_FIELDS, limit: SUBSTRATE_LIMIT },
       });
       const items = Array.isArray(raw?.data) ? raw.data : [];
       ctx.mediaId = items.find((m) => typeof m?.id === 'string')?.id;
       ctx.commentableMediaId = items.find(
         (m) => typeof m?.id === 'string' && m?.is_comment_enabled !== false,
       )?.id;
+      ctx.reelIds = items
+        .filter((m) => typeof m?.id === 'string' && m?.media_product_type === 'REELS')
+        .map((m) => m.id)
+        .slice(0, REEL_SAMPLE);
+      ctx.datedMedia = datedMedia(items);
       const missing = ['comments_count', 'is_comment_enabled', 'media_product_type'].filter(
         (f) => items.length > 0 && items.every((m) => m?.[f] === undefined),
       );
@@ -547,7 +641,7 @@ const PROBES = [
     lane: 'read',
     answers: ['roadmap: post-2025 account-metric enum'],
     describe:
-      'GET /{ig-id}/insights with the full ACCOUNT_METRICS set — which names Meta still knows',
+      'GET /{ig-id}/insights with every total_value ACCOUNT_METRICS name this auth path has — which names Meta still knows',
     overrides: INSIGHTS_OVERRIDES,
     // One call, not one per metric: Meta names the offending metric in the error
     // message, so a rejection localises itself and costs a single request.
@@ -566,7 +660,7 @@ const PROBES = [
       if (!r.ok) {
         return {
           finding:
-            `Meta rejected the shipped ACCOUNT_METRICS set: ${io.errorLabel(r.err)}. ` +
+            `Meta rejected the shipped total_value ACCOUNT_METRICS names: ${io.errorLabel(r.err)}. ` +
             'The error names the offending metric — remove it from src/api/insights-catalogue.ts and re-run.',
           evidence: io.errorEvidence(r.err),
         };
@@ -589,8 +683,8 @@ const PROBES = [
     answers: ['T-D5 follower_count [verify — live probe]'],
     describe: 'GET /{ig-id}/insights?metric=follower_count — is it a real post-2025 metric',
     overrides: INSIGHTS_OVERRIDES,
-    // src/api/insights-catalogue.ts deliberately withholds `follower_count` from the enum
-    // pending this answer. Either outcome closes the note above ACCOUNT_METRICS.
+    // Shipped in ACCOUNT_METRICS as an opt-in time series since CC-INS-45, on the
+    // strength of the docs alone. This is the plainest form of the call.
     run: async (ctx, io) => {
       const r = await attempt(() =>
         io.req({
@@ -601,13 +695,13 @@ const PROBES = [
       );
       if (!r.ok) {
         return {
-          finding: `follower_count is NOT accepted: ${io.errorLabel(r.err)}. Keep it out of ACCOUNT_METRICS.`,
+          finding: `follower_count is NOT accepted: ${io.errorLabel(r.err)}. Meta documents it, so check the follower threshold first; if the name itself is refused, remove it from ACCOUNT_METRICS.`,
           evidence: io.errorEvidence(r.err),
         };
       }
       return {
         finding:
-          'follower_count IS accepted as an account metric — add it to ACCOUNT_METRICS and drop the NOTE in src/api/insights-catalogue.ts.',
+          'follower_count IS accepted as an account metric, as ACCOUNT_METRICS already assumes (CC-INS-45).',
         evidence: r.value,
       };
     },
@@ -657,6 +751,269 @@ const PROBES = [
         finding: `${values.length} daily bucket(s) over ${TIMEZONE_PROBE_DAYS} days: ${verdict}.`,
         evidence: raw,
       };
+    },
+  },
+  {
+    name: 'insights-refresh-account',
+    lane: 'read',
+    answers: ['CC-INS-31'],
+    describe:
+      'GET /{ig-id}/insights?metric=reposts, then views with breakdown=follower_type — is each served',
+    overrides: BREAKDOWN_OVERRIDES,
+    run: async (ctx, io) => {
+      const base = { path: `/${ctx.igId}/insights`, param: 'metric' };
+      const params = { period: 'day', metric_type: 'total_value' };
+      return reportAnswers([
+        ...(await askList(io, { ...base, label: 'account', names: ['reposts'], params })),
+        ...(await askList(io, {
+          ...base,
+          label: 'account breakdown=follower_type',
+          names: ['views'],
+          params: { ...params, breakdown: 'follower_type' },
+        })),
+      ]);
+    },
+  },
+  {
+    name: 'insights-refresh-reels',
+    lane: 'read',
+    answers: ['CC-INS-31'],
+    describe:
+      'GET /{reel-id}/insights with total_* on one reel and the cross-posting metrics on up to three',
+    overrides: INSIGHTS_ANSWERS_OVERRIDES,
+    needs: (ctx) =>
+      ctx.reelIds?.length > 0 ? undefined : 'no reel among the media read by media-page',
+    // Path A is expected to refuse `total_*`; Graph does not say which reels are
+    // shared to Facebook, so several are asked and the answers compared.
+    run: async (ctx, io) => {
+      const answers = await askList(io, {
+        label: 'reel 1',
+        path: `/${ctx.reelIds[0]}/insights`,
+        param: 'metric',
+        names: ['total_views', 'total_likes', 'total_comments'],
+      });
+      for (const [i, id] of ctx.reelIds.entries()) {
+        answers.push(
+          ...(await askList(io, {
+            label: `reel ${i + 1}`,
+            path: `/${id}/insights`,
+            param: 'metric',
+            names: ['crossposted_views', 'reels_skip_rate', 'ig_reels_avg_watch_time'],
+          })),
+        );
+      }
+      return reportAnswers(answers);
+    },
+  },
+  {
+    name: 'insights-viewers-account',
+    lane: 'read',
+    answers: ['CC-INS-45'],
+    describe:
+      'GET /{ig-id}/insights with the 2026-12 account metrics, as a time series and as totals',
+    overrides: INSIGHTS_ANSWERS_OVERRIDES,
+    run: async (ctx, io) => {
+      const base = { path: `/${ctx.igId}/insights`, param: 'metric' };
+      return reportAnswers([
+        ...(await askList(io, {
+          ...base,
+          label: 'account time_series',
+          names: ['viewers', 'active_follower_count', 'follower_count'],
+          params: { period: 'day', metric_type: 'time_series' },
+        })),
+        ...(await askList(io, {
+          ...base,
+          label: 'account total_value',
+          names: ['viewers', 'total_views', 'profile_views', 'website_clicks'],
+          params: { period: 'day', metric_type: 'total_value' },
+        })),
+      ]);
+    },
+  },
+  {
+    name: 'insights-viewers-media',
+    lane: 'read',
+    answers: ['CC-INS-45'],
+    describe: 'GET /{media-id}/insights?metric=viewers,total_viewers',
+    overrides: INSIGHTS_ANSWERS_OVERRIDES,
+    needs: (ctx) => (ctx.mediaId ? undefined : 'no media on the account to read insights from'),
+    run: async (ctx, io) =>
+      reportAnswers(
+        await askList(io, {
+          label: 'media',
+          path: `/${ctx.mediaId}/insights`,
+          param: 'metric',
+          names: ['viewers', 'total_viewers'],
+        }),
+      ),
+  },
+  {
+    name: 'insights-demographics-percentage',
+    lane: 'read',
+    answers: ['CC-INS-46'],
+    describe:
+      'GET /{ig-id}/insights?metric=follower_demographics_percentage&breakdown=age,gender — the crossed shape',
+    overrides: BREAKDOWN_OVERRIDES,
+    run: async (ctx, io) => {
+      const answers = await askList(io, {
+        label: 'account breakdown=age,gender',
+        path: `/${ctx.igId}/insights`,
+        param: 'metric',
+        names: ['follower_demographics_percentage'],
+        params: { period: 'lifetime', metric_type: 'total_value', breakdown: 'age,gender' },
+      });
+      const breakdown = answers[0].value?.data?.[0]?.total_value?.breakdowns?.[0];
+      return reportAnswers(
+        answers,
+        breakdown === undefined
+          ? ''
+          : `dimension_keys ${JSON.stringify(breakdown.dimension_keys)}, first row ${JSON.stringify(breakdown.results?.[0])}.`,
+      );
+    },
+  },
+  {
+    name: 'stories-edge',
+    lane: 'read',
+    answers: ['CC-DATA-119', 'CC-DATA-132'],
+    describe: 'GET /{ig-id}/stories?limit=1, then the page behind its cursor',
+    overrides: ANSWERS_OVERRIDES,
+    run: async (ctx, io) => {
+      const page = (after) =>
+        ask(io, after === undefined ? 'stories limit=1' : 'stories limit=1, next page', {
+          method: 'GET',
+          path: `/${ctx.igId}/stories`,
+          params: { fields: `${MEDIA_FIELDS},like_count`, limit: 1, after },
+        });
+      const answers = [await page()];
+      const first = answers[0].value;
+      ctx.liveStoryId = answers[0].ok ? first?.data?.[0]?.id : undefined;
+      const after = answers[0].ok ? first?.paging?.cursors?.after : undefined;
+      if (typeof after === 'string') answers.push(await page(after));
+      const paging = Object.keys(first?.paging ?? {}).join(', ') || 'none';
+      return reportAnswers(
+        answers,
+        ctx.liveStoryId === undefined
+          ? 'No story is live, so fields and paging stay open: post one and re-run.'
+          : `paging on the first page: ${paging}.`,
+      );
+    },
+  },
+  {
+    name: 'insights-refresh-story',
+    lane: 'read',
+    answers: ['CC-INS-31'],
+    describe: 'GET /{story-id}/insights?metric=link_clicks,facebook_views on a live story',
+    overrides: INSIGHTS_ANSWERS_OVERRIDES,
+    needs: (ctx) =>
+      ctx.liveStoryId ? undefined : 'no live story; stories-edge must find one (24 h window)',
+    run: async (ctx, io) =>
+      reportAnswers(
+        await askList(io, {
+          label: 'story',
+          path: `/${ctx.liveStoryId}/insights`,
+          param: 'metric',
+          names: ['link_clicks', 'facebook_views'],
+        }),
+      ),
+  },
+  {
+    name: 'media-count-fields',
+    lane: 'read',
+    answers: ['CC-DATA-6'],
+    describe:
+      'GET /{media-id}, /{ig-id}/media and /{ig-id}/stories with the Path B count fields and media_audio_type',
+    overrides: ANSWERS_OVERRIDES,
+    needs: (ctx) => (ctx.mediaId ? undefined : 'no media on the account to read the fields from'),
+    // Runs on both paths: the server only sends these on Path B, and that Path A
+    // refuses them is half of the question.
+    run: async (ctx, io) => {
+      const answers = await askList(io, {
+        label: 'media',
+        path: `/${ctx.mediaId}`,
+        param: 'fields',
+        names: FB_LOGIN_MEDIA_FIELDS,
+      });
+      for (const edge of ['media', 'stories']) {
+        answers.push(
+          await ask(io, `${edge} edge, all fields`, {
+            method: 'GET',
+            path: `/${ctx.igId}/${edge}`,
+            params: { fields: ['id', ...FB_LOGIN_MEDIA_FIELDS].join(','), limit: PAGE_LIMIT },
+          }),
+        );
+      }
+      const audio = new Set(
+        answers
+          .filter((a) => a.ok)
+          .flatMap((a) => (Array.isArray(a.value?.data) ? a.value.data : [a.value]))
+          .map((m) => m?.media_audio_type)
+          .filter((v) => v !== undefined),
+      );
+      return reportAnswers(
+        answers,
+        `media_audio_type values seen: ${[...audio].join(', ') || 'none'}.`,
+      );
+    },
+  },
+  {
+    name: 'media-time-range',
+    lane: 'read',
+    answers: ['CC-DATA-156'],
+    describe:
+      'GET /{ig-id}/media with since/until on a post’s own second, then a two-post range walked by cursor',
+    overrides: ANSWERS_OVERRIDES,
+    needs: (ctx) =>
+      ctx.datedMedia?.length > 0 ? undefined : 'no dated media on the account to build a range on',
+    run: async (ctx, io) => {
+      const posts = ctx.datedMedia;
+      const answers = [];
+      const page = async (label, params) => {
+        const answer = await ask(io, label, {
+          method: 'GET',
+          path: `/${ctx.igId}/media`,
+          params: { fields: 'id,timestamp', limit: 1, ...params },
+        });
+        answers.push(answer);
+        return answer;
+      };
+      // The second newest when there is one: a range Meta ignores answers with
+      // the newest post, which would otherwise look like a match.
+      const target = posts[1] ?? posts[0];
+      const holds = async (label, since, until) =>
+        (await page(label, { since, until })).value?.data?.[0]?.id === target.id;
+      const control = await holds('since=T-1 until=T+1', target.sec - 1, target.sec + 1);
+      const atSince = await holds('since=T until=T+1', target.sec, target.sec + 1);
+      const atUntil = await holds('since=T-1 until=T', target.sec - 1, target.sec);
+      const notes = [
+        control
+          ? `since is ${atSince ? 'INCLUSIVE' : 'EXCLUSIVE'}, until is ${atUntil ? 'INCLUSIVE' : 'EXCLUSIVE'}`
+          : 'INCONCLUSIVE: a range one second either side of a post did not return that post',
+      ];
+      if (posts.length === 1) notes.push('only one post, so an ignored range looks the same');
+
+      if (posts.length < 3) {
+        notes.push('range + cursor not asked: it needs three dated posts');
+      } else {
+        const range = { since: posts[2].sec - 1, until: posts[1].sec + 1 };
+        const expected = posts.filter((p) => p.sec > range.since && p.sec < range.until);
+        const seen = [];
+        let after;
+        // One page more than the range holds, so a range the cursor drops shows.
+        for (let i = 0; i <= expected.length; i++) {
+          const answer = await page(`range page ${i + 1}`, { ...range, after });
+          const id = answer.value?.data?.[0]?.id;
+          if (id !== undefined) seen.push(id);
+          after = answer.ok ? answer.value?.paging?.cursors?.after : undefined;
+          if (id === undefined || typeof after !== 'string') break;
+        }
+        const kept = seen.length === expected.length && expected.every((p) => seen.includes(p.id));
+        notes.push(
+          kept
+            ? 'the range HOLDS across the cursor'
+            : `the range does NOT hold across the cursor: ${seen.length} post(s) came back, ${expected.length} expected`,
+        );
+      }
+      return reportAnswers(answers, `${notes.join('; ')}.`);
     },
   },
   {
@@ -1386,6 +1743,10 @@ async function main() {
   const sanitizer = createSanitizer({ extraSecrets: secrets });
 
   const createdComments = [];
+  // What the server itself refuses before the call is not worth a rejected
+  // request here: one such name fails the whole set and hides the others.
+  const { insights } = dist;
+  const onPathA = profile.authPath !== 'fb-login';
   const ctx = {
     igId,
     authPath: profile.authPath,
@@ -1393,8 +1754,14 @@ async function main() {
     accessToken: profile.accessToken,
     configuredAccountId: profile.accountId,
     appSecretProof: authParams.appsecret_proof,
-    accountMetrics: [...dist.insights.ACCOUNT_METRICS],
-    storyMetrics: [...(dist.insights.MEDIA_METRIC_MATRIX.STORY ?? [])],
+    accountMetrics: insights.ACCOUNT_METRICS.filter(
+      (m) =>
+        !insights.TIME_SERIES_ONLY_ACCOUNT_METRICS.includes(m) &&
+        !(onPathA && insights.FB_LOGIN_ACCOUNT_METRICS.includes(m)),
+    ),
+    storyMetrics: (insights.MEDIA_METRIC_MATRIX.STORY ?? []).filter(
+      (m) => !(onPathA && insights.FB_LOGIN_MEDIA_METRICS.includes(m)),
+    ),
     imageUrl: args.imageUrl,
     videoUrl: args.videoUrl,
     discoveryUsername: args.discoveryUsername,

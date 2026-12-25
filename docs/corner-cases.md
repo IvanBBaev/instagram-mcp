@@ -817,6 +817,7 @@ their section with the next free number.
 | CC-DATA-158 | An operator asks how many likes a boosted post has and gets the organic number, because the server reads only `like_count` and `comments_count` | **Found by re-reading Meta's docs 2026-12-24.** Meta's IG Media reference says `like_count` and `comments_count` "return engagement on the target Instagram media only", and names `total_like_count`, `total_comments_count` and `total_views_count` for the count across all surfaces, promoted and boosted media included. The descriptions told the model what the two organic counts leave out, but no tool returned the full number. **Fixed:** the three media tools request the three fields on an `fb-login` profile only, as Meta serves them only through Facebook Login and an unknown field fails the whole read. Each is published only as a whole, non-negative number, and the descriptions say what they cover and that `total_views_count` is for video. That Path B serves them on `/media`, `/stories` and `/{media-id}` is *[verify]* (§9, CC-DATA-6). Pinned by `the media reads ask for the Path B fields on fb-login and only there`, `real McpServer: get_media on fb-login publishes the Path B fields through validation`, `real McpServer: a malformed Path B field costs that field, not the listing` and `media tools say which media carry the Path B counts and media_audio_type (CC-DATA-154, CC-DATA-158)` | post-M5 · unit |
 | CC-CFG-96 | `login --profile "$SHOP"` runs with `SHOP` unset | **Found by reading the argument parser 2026-12-24.** An empty `--profile` value (`--profile ""`, `--profile=`, or the flag last on the line) was read as "not given", so the login went ahead as `default` and stored the new token over that profile's. **Fixed:** an empty name is refused with exit code 2 before anything is opened, exchanged or stored; without the flag the profile is still `default`. Pinned by `login refuses a --profile without a name instead of writing the default profile (CC-CFG-96)`. | post-M5 · unit |
 | CC-CFG-97 | `npx instagram-mcp-ai` installs a release after the MCP SDK has published a newer minor | **Found by reading the SDK 2.6.0 release notes 2026-12-24.** An `npx` or global install ignores this repo's lockfile, and `^` let it take any later 2.x SDK. The skills were wired with `SkillsExtension.attach`, which 2.6.0 deprecates and a later minor removes, so an already published release would have failed to start. **Fixed:** the skills go through the server's `extensions` option; `@modelcontextprotocol/server` is held to one minor (`~`), because that option may also change in a minor, and `@modelcontextprotocol/node` is exact, because its patch releases raise their peer range on the server. Pinned by `an install without a lockfile stays on the SDK minor this release was tested with (CC-CFG-97)`. | post-M5 · unit |
+| CC-PROC-223 | The open register names read-only calls that would close a case, but `scripts/live-probe.mjs` does not make them | **Found by comparing the register with the probes' `answers:` on 2026-12-25.** Six open cases a read can settle (CC-INS-31, CC-INS-45, CC-INS-46, CC-DATA-6, CC-DATA-119, CC-DATA-156) had no probe, so each was a call to remember by hand in the one session with a live token. Two existing probes asked the wrong question: `insights-metric-vocabulary` sent `follower_count` as a total and, on Path A, the Facebook-Login-only names, and `story-metrics` sent the latter too. Meta fails the whole call on one bad name, so either would have reported every shipped metric as rejected. No test ran a probe, only the plan. **Fixed:** nine read-only probes cover the six cases; a refused group of names is asked for again one name at a time; a rate limit or a dead token fails the probe instead of being recorded as a refusal; both lists leave out what the server itself refuses before the call. The read lane now runs offline against a stubbed Graph on both auth paths. Pinned by `every open case a read can settle is answered by a probe`, `the documents state the number of probes and lanes the script has`, `the read-only probes all run to an answer on ig-login`, `the vocabulary probe asks ig-login only for totals that path can serve` and `a rate limit fails a probe instead of being recorded as a refusal`. | post-M5 · unit |
 
 ## 9. Live-probe protocol (cases marked `live`)
 
@@ -830,7 +831,7 @@ findings recorded back into this file replacing the `[verify]`
 markers with `[verified <date>]` + observed behavior.
 
 **The protocol is executable.** It is not a checklist to work through by hand:
-[`scripts/live-probe.mjs`](../scripts/live-probe.mjs) implements it as **26 probes
+[`scripts/live-probe.mjs`](../scripts/live-probe.mjs) implements it as **35 probes
 across 7 lanes**, each declaring in an `answers:` field which corner case it
 discharges. Run it, then transcribe its findings into this file — that is the whole
 Lane E workflow.
@@ -856,7 +857,8 @@ Both `--allow-feed-post` and `--allow-token-refresh` imply `--allow-writes`; nei
 is implied by it. A gated lane is reported as skipped with its reason rather than
 silently omitted, so a run's report always states what it did *not* do.
 
-Each of the five still-open cases below is discharged by a named probe:
+Each still-open case below that has a probe, and the probe that discharges it.
+CC-PUB-74, CC-PUB-75 and CC-PROC-25 need writes and are still made by hand:
 
 | Case | Probe | Lane |
 |---|---|---|
@@ -865,6 +867,15 @@ Each of the five still-open cases below is discharged by a named probe:
 | CC-PUB-11 | `caption-at-cap`, `caption-over-cap` | `container` |
 | CC-COM-6 | `comment-length-ladder` | `comment` |
 | CC-INS-4 | `insights-timezone` | `read` (no flag) |
+| CC-INS-31 | `insights-refresh-account`, `insights-refresh-reels`, `insights-refresh-story` | `read` (no flag; the last needs a live story) |
+| CC-INS-45 | `insights-viewers-account`, `insights-viewers-media` | `read` (no flag) |
+| CC-INS-46 | `insights-demographics-percentage` | `read` (no flag) |
+| CC-DATA-6 | `media-count-fields` | `read` (no flag) |
+| CC-DATA-119 | `stories-edge` | `read` (no flag; needs a live story) |
+| CC-DATA-156 | `media-time-range` | `read` (no flag; needs three dated posts) |
+
+Run the read lane once per auth path: most of these cases ask how the two hosts
+differ. Post a story by hand first, or `stories-edge` finds nothing to read.
 
 The two docs-closed cases (CC-PUB-6, CC-COM-5) also have confirmation-only probes
 (`mixed-carousel-container`, `hide-own-comment`) — they are not expected to change

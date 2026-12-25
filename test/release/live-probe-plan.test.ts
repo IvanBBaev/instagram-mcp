@@ -6,7 +6,7 @@
  * (this repository has no call that deletes published feed media — only its
  * comments toggled) and it rotates the profile's access token, persisting the
  * new one over the old. Both are held back by nothing except a flag the operator
- * has to type. 1610 lines, no exports, and until this file nothing in the suite
+ * has to type. It has no exports, and until this file nothing in the suite
  * opened it — the coverage gate did not notice, because a script no test runs is
  * a script no test can leave uncovered.
  *
@@ -425,5 +425,61 @@ test('every argument a probe declares as required names a flag the parser accept
       `a probe requires "${name}", which the plan spells "needs ${flag}" — a flag parseArgs ` +
         'does not accept',
     );
+  }
+});
+
+/** Every probe the plan lists, with the corner cases it says it answers. */
+function plannedAnswers(): Map<string, string[]> {
+  const plan = runProbe('--dry-run', ...BASE);
+  assert.equal(plan.status, 0, `the plan exited ${plan.status}: ${plan.stderr}`);
+  const planned = new Map<string, string[]>();
+  let current = '';
+  for (const line of plan.stdout.split('\n')) {
+    current = /^ {2}\[(?:RUN |SKIP)\] (.+)$/.exec(line)?.[1] ?? current;
+    const answers = /^ {9}answers : (.+)$/.exec(line)?.[1];
+    if (answers !== undefined) planned.set(current, answers.match(/CC-[A-Z]+-\d+/g) ?? []);
+  }
+  return planned;
+}
+
+test('every open case a read can settle is answered by a probe', () => {
+  // The register names the call that would close each case. A row nothing in the
+  // script answers is a call somebody has to remember to make by hand, during
+  // the one session that has a live token.
+  const doc = readFileSync(join(REPO_ROOT, 'docs', 'corner-cases.md'), 'utf8');
+  const register = doc.split('| Case | The call that settles it |')[1]?.split('\n\n')[0] ?? '';
+  const rows = [...register.matchAll(/^\| (CC-[A-Z]+-\d+) \| (.+) \|$/gm)];
+  assert.ok(rows.length > 5, 'the open register was not found in docs/corner-cases.md');
+
+  const planned = plannedAnswers();
+  const answered = new Set([...planned.values()].flat());
+  const unanswered = rows
+    .filter(([, , call = '']) => !call.includes('`POST '))
+    .map(([, id = '']) => id)
+    .filter((id) => !answered.has(id));
+  assert.deepEqual(unanswered, [], 'open cases settled by reads alone that no probe answers');
+
+  // The table above the register says which probe answers which case.
+  for (const [, id = '', probes = ''] of doc.matchAll(
+    /^\| (CC-[A-Z]+-\d+) \| ((?:`[a-z-]+`(?:, )?)+) \| `[a-z]+`/gm,
+  )) {
+    for (const name of probes.replace(/`/g, '').split(', ')) {
+      assert.ok(planned.get(name)?.includes(id), `${id} is documented as answered by "${name}"`);
+    }
+  }
+});
+
+test('the documents state the number of probes and lanes the script has', () => {
+  const planned = plannedAnswers().size;
+  const lanes = new Set([...SOURCE.matchAll(/^ {4}lane: '([a-z]+)',$/gm)].map((match) => match[1]));
+  for (const file of ['corner-cases.md', 'roadmap.md', 'workplan.md']) {
+    const text = readFileSync(join(REPO_ROOT, 'docs', file), 'utf8');
+    const stated = [...text.matchAll(/(\d+) probes[^\d]{1,16}(\d+)[\s>]+lanes/g)].map(
+      (match) => `${match[1]} probes, ${match[2]} lanes`,
+    );
+    assert.ok(stated.length > 0, `docs/${file} no longer states the probe count`);
+    for (const claim of stated) {
+      assert.equal(claim, `${planned} probes, ${lanes.size} lanes`, `docs/${file}`);
+    }
   }
 });

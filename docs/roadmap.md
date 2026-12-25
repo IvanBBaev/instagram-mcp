@@ -162,7 +162,7 @@ exists is a complete, unit-tested implementation that has never met the platform
 plus two harnesses ready to run the moment a token exists:
 
 - `scripts/live-probe.mjs` (2026-08-07) answers the §9 rows **at the wire**:
-  26 probes across 7 lanes, calling the api layer directly.
+  35 probes across 7 lanes, calling the api layer directly.
 - `scripts/live-qa.mjs` (2026-09-23) answers the milestone exit gates **through
   the product**: it spawns the built server over stdio and drives it with an MCP
   client, reporting PASS/FAIL/SKIP per probe, per task (`T-E1`–`T-E4`) and per

@@ -64,7 +64,7 @@
 |---|---|---|
 | 2027-04-30 | Node 22 end of life | Raise `engines` to `>=24` (supported to 2028-04-30). A raised floor is **major**, so it belongs in 3.0. |
 | ≥ 2027-07-28 | MCP: earliest removal of the features deprecated in 2026-07-28 (roots, sampling, logging, DCR, HTTP+SSE) | None used. The 2025-11-25 `elicitInput` fallback for D3 can be dropped once 2025-11-25 clients fade, not before. |
-| 2028-07-29 | Graph v25.0 end of life (official versions table) | Move the pin. v26 has no Instagram breaks found. Do it in 2.x if stability.md classifies version moves as minor, otherwise in 3.0. |
+| 2028-07-29 | Graph v25.0 end of life (official versions table) | Move the pin. v26 and v27.0 have no Instagram breaks found. Do it in 2.x if stability.md classifies version moves as minor, otherwise in 3.0. |
 
 No Instagram-specific deprecation of metrics, fields or permissions is
 announced for 2027–2028.
@@ -94,7 +94,7 @@ Verdicts and effort classes as in v2-analysis §4. XL means a separate project.
 | Candidate | Path | Effort | Verdict | Notes |
 |---|---|---|---|---|
 | **Path C: Unified Login** (system-user token, Facebook Login for Business config flow, no Page lookup) | C | L | **GO — headline** | Host stays `graph.facebook.com`, so the allowlist does not change. Touches `src/cli/login*`, `src/core/auth.ts`, `src/core/token-shapes.ts`, doctor and scopes. `[verify]`: how the IG user id is resolved without a Page, whether system-user tokens expire, and which features (hashtag search, discovery, insights) work on C. Needs a live app before it can leave `[verify]`. |
-| Graph pin v25 → v26 or later | all | S | GO | Forced by 2028-07-29. The version after v26 is not yet on the versions table `[verify]`. Checked 2026-11-08: `v27.0` already answers on `graph.facebook.com` (an untokened call fails on auth, where an unreleased version fails on the path), but it has no changelog page and no row in the versions table, and v26 still shows "TBD" as its end date. Still `[verify]`. |
+| Graph pin v25 → v26 or later | all | S | GO | Forced by 2028-07-29. Checked 2026-12-25: `v27.0` was released on 2026-11-04 and has a changelog; v26 and v27.0 both show "TBD" as their end date. Neither changelog touches a call this server makes: v26 drops the legacy `pretty`, `debug`, `date_format`, root `?ids=` and `If-None-Match` behaviours and some legacy Page fields, v27.0 changes Page posts and a Page video metric. The target is `v27.0`, or the latest version when the move is made. What remains is a live re-run on the new version. (The older `docs/graph-api/changelog/versions` page still ends at v26; the current table is under `documentation/development/graph-api/changelog`.) |
 | Collaboration invites and collaborators on publish | B (A `[verify]`) | S–M | COND | Carried from 2.0. The overview says collaborators are Facebook Login for Business only, which contradicts the edge reference. |
 | Collaborative media list and search | B | S | COND | Carried from 2.0. Official reference confirms B only. |
 | Branded content / paid partnership on publish | B (C `[verify]`) | S | COND | The publishing guide now says Facebook Login only. Optional input, only on an operator ask. |

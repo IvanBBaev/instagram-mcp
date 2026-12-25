@@ -142,8 +142,9 @@ but v1 clients are still in the field) (CC-DATA-61).
 
 ## 5. API versioning
 
-- Pin `v25.0` (current, released 2026-02-18) in every URL, both hosts. Versions live
-  ~2 years; v26 expected ~H2 2026 — upgrading is a deliberate, changelog-reviewed
+- Pin `v25.0` (released 2026-02-18, supported until 2028-07-29) in every URL, both
+  hosts. Newer versions exist (v26, 2026-07-29; `v27.0`, 2026-11-04) and change
+  no call this server makes; upgrading is a deliberate, changelog-reviewed
   PR that bumps one constant (`GRAPH_VERSION` in `core/host.ts`) and re-runs the
   manifest snapshot.
 - Known deprecations already absorbed into this design: 2025-01-08 insights metric

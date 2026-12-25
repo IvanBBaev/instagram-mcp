@@ -89,11 +89,11 @@ const NON_GRAPH_VERSIONS: ReadonlyMap<string, string> = new Map([
       'branch attribution comes from (CC-PROC-128)',
   ],
   ['v10', "the c8 major whose config discovery the roadmap's coverage note describes"],
-  ['v26', 'the NEXT Graph major, named only as a forward-looking upgrade note'],
+  ['v26', 'the Graph version after the pin, named only as an upgrade note'],
   [
     'v27.0',
-    'the Graph version after the next, recorded in `docs/v3-analysis.md` as live on the ' +
-      'host but not yet on the versions table (a `[verify]` result, not a pin)',
+    'the latest Graph version (2026-11-04), named as the target of a future pin move ' +
+      '(not the pin)',
   ],
 ]);
 

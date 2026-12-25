@@ -261,19 +261,21 @@ function bearerMatches(provided: string, expected: string): boolean {
  * so a smuggled second header cannot replace the one that gets checked — and
  * `authorization` is never an array here, unlike `set-cookie`.
  *
- * Equivalent-mutant note: relaxing the credential group from `(.+)` to `(.*)` is
- * not separable by any input. The only extra header it accepts is a bare
- * `Bearer ` with nothing after the space, which captures the empty string — and
+ * The credential starts at the first character that is not a space, so the
+ * separator and the credential can never compete for the same spaces and the
+ * match stays linear in the header's length.
+ *
+ * Equivalent-mutant note: relaxing the credential group to `(.*)` is not
+ * separable by any input. The only extra header it accepts is `Bearer` followed
+ * by nothing but spaces, which captures the empty string — and
  * {@link assertBindIsSafe} refuses to start at all when the configured token is
- * blank, so an empty credential has nothing it could ever equal. Bare `Bearer`
- * with no trailing space still fails both spellings, because the ` +` between
- * scheme and credential demands at least one space either way. The `+` stays
- * because it says what the grammar means; do not add a test for it.
+ * blank, so an empty credential has nothing it could ever equal. Do not add a
+ * test for it.
  */
 function readBearer(req: IncomingMessage): string | undefined {
   const header = req.headers.authorization;
   if (typeof header !== 'string') return undefined;
-  const match = /^Bearer +(.+)$/i.exec(header);
+  const match = /^Bearer +([^ ].*)$/i.exec(header);
   return match?.[1];
 }
 

@@ -184,14 +184,14 @@ test('every URL login builds is pinned to its exact OAuth / Graph endpoint', asy
  * it, instead of being re-argued whenever someone notices the gap.
  */
 test('the OAuth hosts login uses are deliberately absent from the Graph SSRF allowlist', () => {
-  const allowlist = ALLOWED_HOSTS as readonly string[];
+  const allowlist = new Set<string>(ALLOWED_HOSTS);
   for (const host of ['www.instagram.com', 'api.instagram.com', 'www.facebook.com']) {
-    assert.ok(!allowlist.includes(host), `${host} must not be on the Graph allowlist`);
+    assert.ok(!allowlist.has(host), `${host} must not be on the Graph allowlist`);
     assert.throws(() => assertAllowedHost(host), /non-allowlisted host/);
   }
   // The two token exchanges do address real Graph hosts; those stay allowlisted.
-  assert.ok(allowlist.includes('graph.instagram.com'));
-  assert.ok(allowlist.includes('graph.facebook.com'));
+  assert.ok(allowlist.has('graph.instagram.com'));
+  assert.ok(allowlist.has('graph.facebook.com'));
 });
 
 // --- exchangeCodeForToken ---------------------------------------------------

@@ -10,8 +10,10 @@ import type { ToolSpec } from '../../src/mcp/define.js';
 /**
  * Escape a value for safe, correctly-rendered use inside a Markdown table cell:
  * collapse newlines, HTML-escape `&<>` (so tokens like `<handle>` are not eaten
- * as tags), and backslash-escape the cell separator `|`. Order matters — `&`
- * first so the entities introduced afterwards are not double-escaped.
+ * as tags), and backslash-escape the cell separator `|` and the backslash itself
+ * (an unescaped one in front of a `|` would undo the separator's escape). Order
+ * matters — `&` first so the entities introduced afterwards are not
+ * double-escaped.
  */
 function escapeCell(value: string): string {
   return value
@@ -19,7 +21,7 @@ function escapeCell(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/\|/g, '\\|')
+    .replace(/[\\|]/g, '\\$&')
     .trim();
 }
 

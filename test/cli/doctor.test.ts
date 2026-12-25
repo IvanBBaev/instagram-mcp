@@ -1554,12 +1554,18 @@ test('the header names the profile and the Graph host its calls will hit', async
   // whose credentials were just tested and which Graph host answered. Naming
   // the auth path instead of the profile, or pairing a path with the other
   // path's host, sends them editing the wrong config entry.
-  assert.ok(fb.report.includes('Active profile: marketing (fb-login'), 'the profile is named');
-  assert.ok(fb.report.includes('graph.facebook.com'), 'Path B targets the Facebook host');
-  assert.ok(!fb.report.includes('graph.instagram.com'), 'and never the Instagram host');
-  assert.ok(ig.report.includes('Active profile: creator (ig-login'), 'the profile is named');
-  assert.ok(ig.report.includes('graph.instagram.com'), 'Path A targets the Instagram host');
-  assert.ok(!ig.report.includes('graph.facebook.com'), 'and never the Facebook host');
+  assert.equal(
+    fb.report.split('\n')[1],
+    'Active profile: marketing (fb-login — Facebook Login for Business — graph.facebook.com)',
+  );
+  assert.equal(
+    ig.report.split('\n')[1],
+    'Active profile: creator (ig-login — Instagram Login — graph.instagram.com)',
+  );
+  // And no other line may name the other path's host.
+  const hosts = (report: string) => new Set(report.match(/\bgraph\.[a-z]+\.com\b/g));
+  assert.deepEqual(hosts(fb.report), new Set(['graph.facebook.com']));
+  assert.deepEqual(hosts(ig.report), new Set(['graph.instagram.com']));
 });
 
 test('the report is laid out in the section order documented in operations.md §6', async () => {

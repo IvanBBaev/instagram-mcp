@@ -112,6 +112,13 @@ test('a description with no sentence terminator is rendered whole, not dropped',
   assert.match(stopped, /\| First\. \|/);
 });
 
+test('a backslash in front of a pipe cannot reopen the table cell', () => {
+  // Escaping only the pipe turns `\|` into `\\|`: an escaped backslash
+  // followed by a live separator, which splits the row.
+  const table = renderToolTable([specFor('ig_odd', 'account', 'Matches a\\|b exactly.')]);
+  assert.ok(table.includes('Matches a\\\\\\|b exactly.'), table);
+});
+
 test('two tools sharing a name and package keep a stable relative order', () => {
   // The name comparison is the last tie-break in the sort. If its equal arm
   // returned anything but 0 the comparator would stop being a total order, and

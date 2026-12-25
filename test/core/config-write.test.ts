@@ -3392,14 +3392,11 @@ test('a sourced store assigns every accepted value literally and runs none of it
       { accessToken: LONG_TOKEN, authPath: 'fb-login', appId: '1', appSecret: value },
       { configDir },
     );
-    const out = execFileSync(
-      '/bin/sh',
-      ['-c', 'set -a; . "$1"; printf %s "$IG_APP_SECRET"', 'sh', res.path],
-      {
-        cwd: configDir,
-        encoding: 'utf8',
-      },
-    );
+    const out = execFileSync('/bin/sh', ['-s', '--', res.path], {
+      cwd: configDir,
+      input: 'set -a; . "$1"; printf %s "$IG_APP_SECRET"\n',
+      encoding: 'utf8',
+    });
     assert.equal(existsSync(path.join(configDir, 'CANARY')), false, `${label}: nothing ran`);
     // A CR/LF travels as the escape `\n` / `\r`, which a shell keeps as two
     // characters: a different value, never a command.

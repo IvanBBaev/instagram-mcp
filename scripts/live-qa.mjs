@@ -1008,7 +1008,7 @@ function toMarkdown(report) {
   out.push('', '## Probes', '', '| Probe | Task | Gate | Answers | Status | Reason / finding |');
   out.push('|---|---|---|---|---|---|');
   for (const r of report.probes) {
-    const note = [r.reason, r.finding].filter(Boolean).join(' — ').replace(/\|/g, '\\|');
+    const note = [r.reason, r.finding].filter(Boolean).join(' — ').replace(/[\\|]/g, '\\$&');
     out.push(
       `| ${r.name} | ${r.task} | ${r.gate} | ${r.answers.join(', ')} | ${r.status} | ${note} |`,
     );

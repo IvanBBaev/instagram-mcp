@@ -111,6 +111,51 @@ Meta constrains *when* a business may message a person. The shape, after the
   messaging_type=MESSAGE_TAG&tag=<candidate> and record which tags are accepted;
   or re-fetch the message-tags reference once the docs tree settles]`
 
+### Private replies to a comment
+
+A private reply is a DM that answers a comment. It is a separate documented flow
+on the same edge, `POST /{ig-id}/messages`, with `recipient.comment_id` in place
+of a user id. Unless another source is named, the facts below come from Meta's
+[Private Replies page](https://developers.facebook.com/docs/instagram-platform/private-replies)
+*[verified 2026-12-27]*.
+
+- **It starts from a comment, not from a message.** This is the one documented
+  case where the business writes first. It does not open a conversation for
+  further sends: "Only one message can be sent to the commenter", and a
+  follow-up needs a response from the recipient and must be sent within 24 hours
+  of it.
+- **Time limit:** within 7 days of the comment. For a Live comment, "private
+  replies can only be sent during the live broadcast".
+- **Rate limits:** 750 calls per hour per professional account for comments on
+  posts and reels, 100 calls per second for Live comments *[verified 2026-12-26 —
+  [rate limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting/)]*.
+- **Permissions, as the page lists them:**
+  - Path A (Instagram Login): `instagram_business_basic` and
+    `instagram_business_manage_comments`. The page does not list
+    `instagram_business_manage_messages` here.
+  - Path B (Facebook Login): `instagram_basic`, `instagram_manage_comments` and
+    `pages_read_engagement`, plus `ads_management` and `ads_read` when the role
+    on the Page was granted through Business Manager.
+  - The page's Unified Login section adds a requirement: "To send private
+    replies, your app also needs `instagram_manage_messages`."
+
+  The lists disagree on whether a messaging permission is needed.
+  `[verify — needs a live call: on each path, send one private reply with a token
+  that lacks the messaging permission and record the result]`
+- **Webhooks:** the flow assumes a webhook server that reports the comment, but
+  the page does not say that a subscription is required to send. This is the
+  question of §4 for a second flow, and this server can already list comments
+  without a webhook.
+  `[verify — needs a live call: send a private reply to a comment found by
+  polling, with no webhook subscription on the app]`
+
+**What it changes for the design.** The recipient is a comment on the operator's
+own media, so the model does not supply a user id (§5, "Recipient chosen by"),
+and the limit of one message per comment bounds the volume. What stays the same:
+the message is private, no unsend is documented, and the text of the comment that
+prompts it is written by a stranger (§6). The gate of §5 therefore applies to
+private replies in full, and the verdict in §7 covers them too.
+
 ### What this means for an LLM-driven tool surface
 
 This is where the policy detail stops being trivia. The human-agent exception

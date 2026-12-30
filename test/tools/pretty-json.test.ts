@@ -331,7 +331,7 @@ test('the composite post tools honour IG_PRETTY_JSON in their resume and timeout
         const armReq = (() =>
           Promise.resolve({ ...RESPONSE, status_code: arm.status })) as unknown as IgRequestFn;
         const args = argsFor(spec.name, mode);
-        if (arm.resume) args.resumeContainerId = 'K9';
+        if (arm.resume) args.resumeContainerId = RESPONSE.id;
         const res = await spec.handler(args, {
           ...ctxWith(prettyJson, mode),
           req: armReq,

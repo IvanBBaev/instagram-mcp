@@ -1610,6 +1610,36 @@ test('runPublishFlow measures the budget between polls, so a slow edge overruns 
   assert.equal(clock.now(), 63_600, 'the 60s budget returns 3.6s late — one gap plus one request');
 });
 
+test('a later poll naming a different container cannot decide the post outcome', async () => {
+  for (const code of ['FINISHED', 'PUBLISHED', 'IN_PROGRESS', 'ERROR', 'EXPIRED']) {
+    const clock = recordingClock(0);
+    const { req, calls } = pollingReq((poll) =>
+      poll === 1
+        ? { id: 'C1', status_code: 'IN_PROGRESS' }
+        : { id: 'untrusted text', status_code: code },
+    );
+    await assert.rejects(
+      () => runPublishFlow({ req, clock, igId: '999' }, { createContainer: async () => 'C1' }),
+      (err: unknown) => {
+        assert.ok(err instanceof InstagramError);
+        assert.equal(err.kind, 'upstream');
+        assert.match(err.message, /another container's status while checking C1/);
+        assert.match(err.message, /instagram_get_container_status/);
+        assert.doesNotMatch(err.message, /untrusted text|re-create/);
+        return true;
+      },
+    );
+    assert.deepEqual(clock.sleeps, [3000]);
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.path]),
+      [
+        ['GET', '/C1'],
+        ['GET', '/C1'],
+      ],
+    );
+  }
+});
+
 test('runPublishFlow resumes a container without re-creating it', async () => {
   // Resuming exists because the first attempt may have timed out with a container
   // already ingested and paid for. Creating a second one here is the duplicate-post

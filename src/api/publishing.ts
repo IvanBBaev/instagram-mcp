@@ -661,6 +661,15 @@ export async function runPublishFlow(
   // walks through, not in a load-bearing one.
   for (;;) {
     const st = await getContainerStatus(req, { containerId });
+    // The standalone read reports the id Graph sent. Only a status for this
+    // container can authorise publishing it or establish that it is live.
+    if (st.id !== containerId) {
+      throw new InstagramError(
+        `Instagram returned another container's status while checking ${quoteGraphId(containerId)}. ` +
+          'No publish request was sent. Check the original id with instagram_get_container_status.',
+        { kind: 'upstream' },
+      );
+    }
     // Equivalent-mutant note: `??` → `||` is undetectable here too.
     // {@link getContainerStatus} hands back `statusCode` as a string or
     // `undefined` and nothing else — a non-string `status_code` from the wire is

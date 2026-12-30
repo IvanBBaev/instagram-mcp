@@ -274,6 +274,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A status response naming a different container stops a new or resumed
+  post before publishing. The status tool still shows the returned ID.
 - `instagram_get_comment` warns when a refresh returns a different comment
   ID. Any hidden state applies to the returned comment. The warning appears
   alongside the count of replies omitted for missing IDs.

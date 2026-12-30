@@ -760,6 +760,30 @@ test('post_image resume publishes the given container without creating a new one
   assert.equal(res.structuredContent?.media_id, 'MRES');
 });
 
+test('resuming a post stops if the status belongs to another container', async () => {
+  const journal = join(journalDir, 'different-container.jsonl');
+  for (const code of ['FINISHED', 'PUBLISHED']) {
+    const { req, calls } = fakeReq(() => ({ id: 'OTHER', status_code: code }));
+    await assert.rejects(
+      () =>
+        runPostImage(
+          { resumeContainerId: 'RESUME', apply: true },
+          makeCtx(req, { settings: { writeJournal: journal } }),
+        ),
+      (err: unknown) => {
+        assert.ok(err instanceof InstagramError);
+        assert.match(err.message, /another container's status while checking RESUME/);
+        assert.match(err.message, /No publish request was sent/);
+        return true;
+      },
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.method, 'GET');
+    assert.equal(calls[0]?.path, '/RESUME');
+    assert.equal(existsSync(journal), false);
+  }
+});
+
 test('resuming a container that is already PUBLISHED does not post it a second time', async () => {
   // The duplicate-post guard: a caller retrying after a lost response resumes a
   // container Instagram has already published. The flow must report it and stop,

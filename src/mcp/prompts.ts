@@ -114,6 +114,7 @@ const weeklyReport = definePrompt({
     // A model has no clock, so the window is computed here (CC-INS-47).
     const until = Math.floor(Date.now() / 1000);
     const since = until - Number(period) * 86_400;
+    const mediaArgs = JSON.stringify({ account, since, until, fetchAll: true });
     return [
       `Write a performance report for the Instagram account covering the last ${period} day(s).`,
       accountLine(account),
@@ -121,7 +122,8 @@ const weeklyReport = definePrompt({
       'Steps:',
       '1. Call `instagram_get_account` for the account name and follower count.',
       `2. Call \`instagram_get_account_insights\` with \`since: ${since}\` and \`until: ${until}\` (Unix seconds: the last ${period} day(s), counted from when this prompt was requested; Instagram keeps 90 days of insights).`,
-      `3. Call \`instagram_list_media\` and keep the posts whose timestamp falls inside the period (${new Date(since * 1000).toISOString()} to ${new Date(until * 1000).toISOString()}).`,
+      `3. Call \`instagram_list_media\` with \`${mediaArgs}\`. Keep posts in the same period (${new Date(since * 1000).toISOString()} to ${new Date(until * 1000).toISOString()}).`,
+      '   If `paging.truncated` is true or `omittedWithoutId` is positive, label the post list and rankings as partial. Explain any `note` and rank only the posts you could read.',
       '4. For each of those posts, call `instagram_get_media_insights` with its `media_id`.',
       '5. Report: headline account metrics, the best and weakest posts with their numbers, and two or three concrete suggestions. Say plainly when a metric was unavailable.',
       '',

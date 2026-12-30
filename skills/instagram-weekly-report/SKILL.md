@@ -31,11 +31,12 @@ never publishes, comments, replies, hides or deletes anything.
    replies, follows_and_unfollows, profile_links_taps). A metric listed in
    `missingMetrics` had no data: it is absent, not zero, so say so instead of
    reporting 0.
-4. Call `instagram_list_media`. It returns the newest media first, one page by
-   default. Keep the items whose `timestamp` falls inside the period. If every
-   item on the page is inside the period and `paging.after` is present, call it
-   again with `after` set to that cursor until an item older than the period
-   appears.
+4. Call `instagram_list_media` with the same `since` and `until` and
+   `fetchAll: true` to read the period's pages up to the server item cap.
+   Keep the items whose `timestamp` falls inside the period. If
+   `paging.truncated` is true or `omittedWithoutId` is positive, label the post
+   list and rankings as partial. Explain any `note` and rank only the posts
+   you could read.
 5. For each post kept in step 4, call `instagram_get_media_insights` with
    `media_id` set to the item's `id`. Pass `media_product_type` (`FEED` or
    `REELS`) when the media item carries it, so the right default metric set is

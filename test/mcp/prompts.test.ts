@@ -1,8 +1,8 @@
 /**
  * MCP prompts (src/mcp/prompts.ts): listing, rendering, argument validation and
  * gating on the registered tool surface, driven through a real `McpServer` and
- * `Client` over `InMemoryTransport`. No network: the request factory is inert
- * and rendering a prompt performs no I/O.
+ * `Client` over `InMemoryTransport`. Rendering performs no I/O. Tool calls use
+ * synthetic pages only.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,12 @@ import { PROMPTS, registerPrompts } from '../../src/mcp/prompts.js';
 import { registerTools } from '../../src/mcp/registry.js';
 import { fence } from '../../src/mcp/result.js';
 import { allTools } from '../../src/tools/index.js';
-import type { IgRequestFn, Logger, ResolvedProfile } from '../../src/core/types.js';
+import type {
+  IgRequestFn,
+  IgRequestOptions,
+  Logger,
+  ResolvedProfile,
+} from '../../src/core/types.js';
 import { fakeClock } from '../helpers/fake-clock.js';
 import { testSettings } from '../helpers/settings.js';
 
@@ -54,6 +59,7 @@ interface Live {
 async function live(
   env: Record<string, string>,
   profile: ResolvedProfile = fbProfile,
+  request: IgRequestFn = inertRequest,
 ): Promise<Live> {
   const server = new McpServer({ name: 'instagram-mcp-ai-test', version: '0.0.0' });
   const { registered } = registerTools({
@@ -64,7 +70,7 @@ async function live(
     settings: testSettings(),
     clock: fakeClock(0),
     log: noopLog,
-    makeRequest: () => inertRequest,
+    makeRequest: () => request,
     env,
   });
   const prompts = registerPrompts(server, registered);
@@ -226,6 +232,44 @@ test('the weekly report states its window as real Unix seconds (CC-INS-47)', asy
       const iso = (s: string | undefined) => new Date(Number(s) * 1000).toISOString();
       assert.ok(text.includes(`(${iso(since)} to ${iso(until)})`), 'the same window as dates');
     }
+  } finally {
+    await l.close();
+  }
+});
+
+test('weekly report media arguments read both pages in the insights window', async () => {
+  const calls: IgRequestOptions[] = [];
+  const request: IgRequestFn = async <T>(opts: IgRequestOptions): Promise<T> => {
+    calls.push(opts);
+    return (
+      opts.params?.after === undefined
+        ? { data: [{ id: 'newer' }], paging: { next: 'more', cursors: { after: 'page2' } } }
+        : { data: [{ id: 'older' }] }
+    ) as T;
+  };
+  const l = await live({ IG_TOOL_PACKAGES: 'reader' }, igProfile, request);
+  try {
+    const text = await promptText(l.client, WEEKLY, { days: '14', account: 'default' });
+    assert.equal(calls.length, 0);
+    const [, since, until] = /`since: (\d+)` and `until: (\d+)`/.exec(text) ?? [];
+    const [, json] = /`instagram_list_media` with `([^`]+)`/.exec(text) ?? [];
+    assert.ok(json);
+    const args = JSON.parse(json) as Record<string, unknown>;
+    const range = { since: Number(since), until: Number(until) };
+    assert.deepEqual(args, { account: 'default', ...range, fetchAll: true });
+    const res = await l.client.callTool({ name: 'instagram_list_media', arguments: args });
+    assert.deepEqual(res.structuredContent, {
+      items: [{ id: 'newer' }, { id: 'older' }],
+      paging: { truncated: false },
+    });
+    assert.deepEqual(
+      calls.map(({ params }) => [params?.since, params?.until, params?.after]),
+      [
+        [range.since, range.until, undefined],
+        [range.since, range.until, 'page2'],
+      ],
+    );
+    assert.match(text, /paging\.truncated.*omittedWithoutId.*rankings as partial/);
   } finally {
     await l.close();
   }

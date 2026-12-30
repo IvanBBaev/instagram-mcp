@@ -136,6 +136,13 @@ test('each skill is the same workflow as its prompt and names exactly its tools'
   }
 });
 
+test('the weekly skill uses the insights window and flags partial post rankings', async () => {
+  const entry = (await bundledSkills()).find((e) => e.skill.uri === WEEKLY);
+  const text = entry?.files.get(WEEKLY)?.replace(/\s+/g, ' ') ?? '';
+  assert.match(text, /`instagram_list_media`.*`since`.*`until`.*`fetchAll: true`/);
+  assert.match(text, /paging\.truncated.*omittedWithoutId.*rankings as partial/);
+});
+
 test('skills/list, skills/get and a verified read over a live server', async () => {
   const l = await live({ IG_TOOL_PACKAGES: 'all' });
   try {

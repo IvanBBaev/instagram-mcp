@@ -126,7 +126,13 @@ function hostileRecord(): Record<string, unknown> {
   };
 }
 
+// Exercise an opaque, reusable id alongside a rejected wire string.
+const MATCH_ID = 'Ig_Ab-0123456789';
+
 function hostileResponse(opts: IgRequestOptions): unknown {
+  if (opts.path === '/ig_hashtag_search') {
+    return { data: [hostileRecord(), { id: MATCH_ID }] };
+  }
   if (opts.path === '/debug_token') {
     return { data: { is_valid: true, scopes: [HOSTILE], expires_at: 0 } };
   }
@@ -387,6 +393,15 @@ test('the preview excerpt is the only derived caller text, and it is flat and bo
 test('structuredContent carries hostile wire text as received, never escaped or cut (CC-DATA-103)', async () => {
   const echoing = new Set<string>();
   for (const o of await observeAll()) {
+    if (o.label.startsWith('instagram_search_hashtag (')) {
+      // Only a valid Graph id can round-trip through the hashtag media input.
+      // Do not count this as an echo unless the usable match survives verbatim.
+      const result = o.structured as { ids: string[]; omittedWithoutId: number };
+      assert.deepEqual(result.ids, [MATCH_ID], o.label);
+      assert.equal(result.omittedWithoutId, 1, o.label);
+      assert.ok(!stringsIn(result).some((value) => value.includes(MARKER)), o.label);
+      echoing.add('instagram_search_hashtag');
+    }
     for (const s of stringsIn(splitExcerpt(o.structured).rest)) {
       if (!s.includes(MARKER)) continue;
       echoing.add(o.label.replace(/ \(.*$/, ''));

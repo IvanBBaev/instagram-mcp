@@ -2306,6 +2306,26 @@ test('search_hashtag drops a hashtag ref that carries no spendable id', async ()
   assert.deepEqual(sc.ids, ['17843']);
 });
 
+test('search_hashtag returns only ids that get_hashtag_media can accept', async () => {
+  const longest = 'a'.repeat(64);
+  const { req, calls } = fakeReq(() => ({
+    data: [{ id: 'ig_1-A' }, { id: 'two words' }, { id: longest }, { id: longest + 'b' }],
+  }));
+  const res = await tool('instagram_search_hashtag').handler(
+    { hashtag: 'travel' },
+    makeCtx(req, { profile: { accountId: 'ids-acct-round-trip' } }),
+  );
+  const sc = res.structuredContent as { ids: string[]; omittedWithoutId: number; note: string };
+  assert.deepEqual(sc.ids, ['ig_1-A', longest]);
+  assert.equal(sc.omittedWithoutId, 2);
+  assert.match(sc.note, /omitted 2 items Instagram returned without a usable id/);
+  const media = z.object(tool('instagram_get_hashtag_media').input).strict();
+  for (const hashtagId of sc.ids) {
+    assert.equal(media.safeParse({ hashtagId, edge: 'recent' }).success, true);
+  }
+  assert.equal(calls.length, 1);
+});
+
 test('search_hashtag refuses a hashtag that normalizes to nothing, before spending anything', async () => {
   // `.min(1)` on the ARGUMENT is not `.min(1)` on the QUERY: "#", "###" and a run
   // of whitespace all satisfy the schema and normalize to "". Measured before

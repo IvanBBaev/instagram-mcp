@@ -252,13 +252,8 @@ function isRecordObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * True only for a non-empty string. Every id and cursor this module publishes
- * has to survive a round trip — the model spends it as the next call's
- * `hashtagId` or `after` — and both of those inputs reject `""`
- * (`graphObjectId()`, `.min(1)`), so an empty or non-string value is no handle
- * on anything, whatever the api-layer type claims. `api/media.ts` spells the
- * same rule for its own cursors as `isUsableCursor` (CC-DATA-11: a null or
- * empty cursor means "unusable", not "resume from the edge").
+ * Non-empty handles include opaque cursors (CC-DATA-11). Hashtag search
+ * results must additionally satisfy the media tool's object id schema.
  */
 function isUsableHandle(value: unknown): value is string {
   return typeof value === 'string' && value !== '';
@@ -491,6 +486,10 @@ const OTHER_ACCOUNT_CAPTION_NOTE =
   'admin-equivalent tasks on the Facebook Page connected to the account that wrote it, so in ' +
   "another account's caption match a mentioned handle without the @.";
 
+const hashtagId = graphObjectId().describe(
+  'The hashtag id to read media for (obtain it from instagram_search_hashtag).',
+);
+
 const searchHashtagTool = defineTool({
   name: 'instagram_search_hashtag',
   title: 'Search Instagram hashtag',
@@ -566,9 +565,8 @@ const searchHashtagTool = defineTool({
       query,
       ctx.clock.now(),
     );
-    // Only ids that can be spent as the next call's `hashtagId`: an empty or
-    // absent id is not a hashtag reference, and the declared output
-    // (`z.array(z.string())`) would reject it and fail the whole call.
+    // Validate against the next call's input. Even a non-empty string can
+    // contain spaces or exceed the object id length accepted by the media tool.
     // The drop is counted, not silent: an empty `ids` would otherwise read as
     // "no such hashtag" when Instagram in fact matched one. The body is cast,
     // not validated: a `null` entry is counted like an id-less one rather than
@@ -578,7 +576,7 @@ const searchHashtagTool = defineTool({
     const ids = matches
       .filter(isRecordObject)
       .map((r) => r.id)
-      .filter(isUsableHandle);
+      .filter((id): id is string => hashtagId.safeParse(id).success);
     const payload: Record<string, unknown> = { query, ids, budget };
     const omitted = matches.length - ids.length;
     if (omitted > 0) {
@@ -627,9 +625,7 @@ const getHashtagMediaTool = defineTool({
   paths: ['fb-login'],
   annotations: { readOnlyHint: true, openWorldHint: true },
   input: {
-    hashtagId: graphObjectId().describe(
-      'The hashtag id to read media for (obtain it from instagram_search_hashtag).',
-    ),
+    hashtagId,
     edge: z
       .enum(['top', 'recent'])
       .describe(

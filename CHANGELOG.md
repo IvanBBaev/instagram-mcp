@@ -283,6 +283,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comment reads now set `repliesTruncated` only when the inline replies
   have another page. An unrelated field with that name could mark a
   complete thread as incomplete or make a reply fail output validation.
+- The weekly-report prompt states the period as real Unix seconds and dates.
+  It used to ask for them without saying what time it is, so the model had to
+  guess. The weekly-report skill tells the model not to guess (CC-INS-47).
 - `instagram_get_account` and `instagram_get_accounts_overview` omit invalid
   follower, following and media counts. Negative, fractional or imprecise
   numbers no longer distort totals or cause a profile read to fail.

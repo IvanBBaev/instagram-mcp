@@ -21,7 +21,9 @@ never publishes, comments, replies, hides or deletes anything.
 1. Call `instagram_get_account` for the account name, username and follower
    count. Put them in the report heading.
 2. Work out the period as Unix seconds: `until` is now, `since` is `until` minus
-   the period in days times 86400. Instagram keeps 90 days of insights, so a
+   the period in days times 86400. Take the current time from a clock or tool
+   you have, or from the date in your context; if you have neither, ask the
+   user. Never guess it. Instagram keeps 90 days of insights, so a
    period of 30 days or less is always inside the window.
 3. Call `instagram_get_account_insights` with `since` and `until`. Leave
    `metrics` out to get the default post-2025 set (views, reach,

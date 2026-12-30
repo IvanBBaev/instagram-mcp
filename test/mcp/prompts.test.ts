@@ -213,6 +213,24 @@ test('get renders the arguments into the template, with defaults when omitted', 
   }
 });
 
+test('the weekly report states its window as real Unix seconds (CC-INS-47)', async () => {
+  const l = await live({ IG_TOOL_PACKAGES: 'all' });
+  try {
+    for (const days of [undefined, '1', '30']) {
+      const before = Math.floor(Date.now() / 1000);
+      const text = await promptText(l.client, WEEKLY, days === undefined ? {} : { days });
+      const after = Math.floor(Date.now() / 1000);
+      const [, since, until] = /`since: (\d+)` and `until: (\d+)`/.exec(text) ?? [];
+      assert.ok(Number(until) >= before && Number(until) <= after, `until is now: ${until}`);
+      assert.equal(Number(until) - Number(since), Number(days ?? '7') * 86_400);
+      const iso = (s: string | undefined) => new Date(Number(s) * 1000).toISOString();
+      assert.ok(text.includes(`(${iso(since)} to ${iso(until)})`), 'the same window as dates');
+    }
+  } finally {
+    await l.close();
+  }
+});
+
 test('a dotted account profile is accepted, as tools and login accept it (CC-PROC-222)', async () => {
   const l = await live({ IG_TOOL_PACKAGES: 'all' });
   try {

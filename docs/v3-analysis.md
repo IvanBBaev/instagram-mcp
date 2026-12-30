@@ -269,12 +269,9 @@ run in parallel, is [v3-workplan.md](v3-workplan.md).
 
 ## 11. Doc drift found during this analysis
 
-- **Open.** [architecture.md](architecture.md) §8 says the HTTP transport
-  "binds loopback unless a bearer token is configured" and that a non-loopback
-  bind is refused only when there is no `IG_HTTP_TOKEN`. That implies a token
-  allows a non-loopback bind. [security.md](security.md) §3 and
-  `src/core/settings.ts` refuse every non-loopback bind, token or not.
-  architecture.md is wrong.
+- **Fixed 2026-12-30.** [architecture.md](architecture.md) §8 said a bearer token
+  allows a non-loopback bind. It now matches [security.md](security.md) §3 and
+  `src/core/settings.ts`, which refuse every non-loopback bind, token or not.
 - **Open.** v2-analysis §6 does not mark the `registerTool` raw-shape item
   done, but `bd2a00e` moved every call onto the typed overload.
 - **Open, `[verify]`.** Meta's publishing guide shows a 50-posts-per-24-hours

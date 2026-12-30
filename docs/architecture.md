@@ -282,8 +282,9 @@ Single entry `igRequest<T>({ method, path, params, body, host?, ... })`:
   whether the walk follows a cursor and whether the result publishes one
   (CC-DATA-11). So `truncated: true` with **no** `after` is a real combination, and
   wherever it has a cause worth stating, an optional `note` carries it.
-- Responses are compact JSON by default (pretty only via `IG_PRETTY_JSON`); a
-  character-budget truncation loop protects the model context.
+- Responses are compact JSON by default (pretty only via `IG_PRETTY_JSON`). No
+  character-budget truncation is applied to serialized results; list tools bound
+  their output by item count.
 - Errors map to a single `InstagramError(message, kind, status?, fbtraceId?, code?, subcode?)`
   with `kind ∈ auth | permission | rate_limit | validation | upstream` — one class
   with a discriminant (not a subclass hierarchy), so handlers and the model branch
@@ -344,13 +345,12 @@ Single entry `igRequest<T>({ method, path, params, body, host?, ... })`:
   read-buffer cap, kept as the stdio body limit, the counterpart of HTTP's 4 MiB
   request-body limit. No tool input comes near it (CC-PROC-213).
 - **Streamable HTTP** opt-in via `IG_TRANSPORT=http` (`IG_HTTP_HOST`/`IG_HTTP_PORT`).
-  It binds loopback unless a bearer token is configured: a **non-loopback** bind
-  with no `IG_HTTP_TOKEN` is refused at startup, a loopback bind without one starts
-  and logs at **error** level that there is no authentication, and a **blank** token
-  is refused either way. When a token is set, the constant-time bearer check runs
-  ahead of the MCP layer on every verb and path — stateless mode answers a `DELETE`
-  itself, so a check scoped to `POST` would serve the tool surface to anyone who
-  found the port. A `Host` allowlist (bare address and `host:port`) blocks DNS
+  It binds loopback only: a **non-loopback** `IG_HTTP_HOST` is refused at startup,
+  with or without `IG_HTTP_TOKEN`. A loopback bind without a token starts and logs at
+  **error** level that there is no authentication; a **blank** token counts as none.
+  When a token is set, the constant-time bearer check runs ahead of the MCP layer on
+  every verb and path — stateless mode answers a `DELETE` itself, so a check scoped to
+  `POST` would serve the tool surface to anyone who found the port. A `Host` allowlist (bare address and `host:port`) blocks DNS
   rebinding. Full rules in [security.md](security.md) §3. Designed
   stateless-friendly (the `2026-07-28` spec removes session handshake).
 

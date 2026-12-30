@@ -227,7 +227,9 @@ comment whose inline reply thread Instagram cut at its first page carries
 intervals says how many in `omittedValues` (CC-INS-18) — an interval whose `value` is
 neither a finite number nor an object is one of them (CC-INS-19), as is one whose `value`
 map holds a member that is not a finite number (CC-INS-23), and a `values` that is not
-a list at all counts as one (CC-INS-24). A `total_value` measurement
+a list at all counts as one (CC-INS-24). An interval with a readable measurement
+keeps that measurement even if its optional `end_time` is missing or malformed.
+Only string timestamps are returned. A `total_value` measurement
 that is unreadable — a non-numeric `value`, a breakdown result without a finite `value` and
 string `dimension_values`, or a breakdown with no `results` list — is left out and counted
 in `omittedTotalValues` (CC-INS-20, CC-INS-21). A requested metric

@@ -252,7 +252,13 @@ function metricRow(m: Record<string, unknown>): Record<string, unknown> {
   const values = rec.values;
   if (isUnknownArray(values)) {
     const kept = values.filter(isReadableInterval);
-    rec.values = kept;
+    // The optional end_time is a timestamp string. A number could be read
+    // as seconds or milliseconds. Keep the measurement without guessing a date.
+    rec.values = kept.map((interval) => {
+      const copy = { ...interval };
+      stringField(copy, 'end_time');
+      return copy;
+    });
     if (kept.length < values.length) rec.omittedValues = values.length - kept.length;
   } else if (values !== undefined) {
     delete rec.values;

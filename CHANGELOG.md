@@ -280,6 +280,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Insights tools now omit non-string interval end times while keeping the
+  measurements. A numeric timestamp could place a value in the wrong period.
 - Comment reads now set `repliesTruncated` only when the inline replies
   have another page. An unrelated field with that name could mark a
   complete thread as incomplete or make a reply fail output validation.

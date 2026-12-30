@@ -2088,6 +2088,56 @@ test('an interval with no readable measurement is counted, not published as data
   }
 });
 
+test('a malformed interval end leaves the measurement and requested window intact', async () => {
+  const end = new Date(NOW_MS).toISOString();
+  const range = { since: NOW_SEC - 7 * DAY, until: NOW_SEC };
+  const numeric = Object.freeze({ value: 4, end_time: NOW_SEC, extra: 'kept' });
+  const { ctx } = makeCtx({
+    response: {
+      data: [
+        {
+          name: 'reach',
+          period: 'day',
+          values: [
+            numeric,
+            { value: 5, end_time: null },
+            { value: 6, end_time: { seconds: NOW_SEC } },
+            { value: 0 },
+            { value: 7, end_time: end },
+            { value: null, end_time: end },
+          ],
+        },
+      ],
+    },
+  });
+  const live = await liveInsightsServer(ctx.req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_get_account_insights',
+      arguments: { ...range, metrics: ['reach'], metric_type: 'time_series' },
+    });
+    assert.notEqual(res.isError, true);
+    const sc = res.structuredContent as Record<string, unknown>;
+    assert.deepEqual(sc.window, { ...range, clamped: false });
+    assert.deepEqual(sc.metrics, [
+      {
+        name: 'reach',
+        period: 'day',
+        values: [
+          { value: 4, extra: 'kept' },
+          { value: 5 },
+          { value: 6 },
+          { value: 0 },
+          { value: 7, end_time: end },
+        ],
+        omittedValues: 1,
+      },
+    ]);
+  } finally {
+    await live.close();
+  }
+});
+
 test('a per-bucket interval map with an unreadable member is counted, not published as data (CC-INS-23)', async () => {
   // CC-INS-19 held a scalar `value` to "finite number" but let ANY object
   // through as a map, so `{ "0": "12", "1": null }` was published as an hourly

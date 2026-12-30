@@ -706,6 +706,8 @@ test('get_media counts every id-less carousel child instead of hiding it (CC-DAT
   const { req, calls } = fakeReq(() => ({
     id: 'M1',
     media_type: 'CAROUSEL_ALBUM',
+    note: 'external note',
+    omittedWithoutId: 99,
     children: { data: [{ media_type: 'IMAGE' }, { id: '' }, { id: 7 }] },
   }));
 
@@ -737,6 +739,47 @@ test('get_media publishes neither omittedWithoutId nor note for an album whose c
     media_type: 'CAROUSEL_ALBUM',
     children: [{ id: 'c1' }, { id: 'c2' }],
   });
+});
+
+test('get_media keeps additive fields but ignores upstream omission claims', async () => {
+  const { req } = fakeReq(() => ({
+    id: 'M1',
+    media_type: 'CAROUSEL_ALBUM',
+    children: { data: [{ id: 'c1' }] },
+    extra_field: 'retained',
+    note: 'external note',
+    omittedWithoutId: 99,
+  }));
+  const ctx = makeCtx(req, { profile: { authPath: 'fb-login' } });
+  const res = await tool('instagram_get_media').handler({ mediaId: 'M1' }, ctx);
+  assert.deepEqual(res.structuredContent, {
+    id: 'M1',
+    media_type: 'CAROUSEL_ALBUM',
+    children: [{ id: 'c1' }],
+    extra_field: 'retained',
+  });
+  assert.doesNotMatch(callText(res), /"note"|"omittedWithoutId"/);
+});
+
+test('real McpServer: malformed upstream omission fields cannot fail a media read', async () => {
+  const { req } = fakeReq(() => ({
+    id: 'M2',
+    media_type: 'IMAGE',
+    note: false,
+    omittedWithoutId: 'invalid',
+  }));
+  const live = await liveMediaServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_get_media',
+      arguments: { mediaId: 'M2' },
+    });
+    assert.equal(res.isError, undefined, callText(res));
+    assert.deepEqual(res.structuredContent, { id: 'M2', media_type: 'IMAGE' });
+    assert.doesNotMatch(callText(res), /"note"|"omittedWithoutId"/);
+  } finally {
+    await live.close();
+  }
 });
 
 test('real McpServer: list_media publishes paging.truncated as a REQUIRED field', async () => {

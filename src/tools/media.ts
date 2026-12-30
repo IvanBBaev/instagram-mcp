@@ -206,6 +206,9 @@ function mediaItemToRecord(m: MediaItem): Record<string, unknown> {
 
 function mediaDetailToRecord(m: MediaDetail, requestedId: string): Record<string, unknown> {
   const rec = publishMediaFields({ ...m, id: detailId(m, requestedId) });
+  // Only the local child filter and fallback know what this result omitted.
+  delete rec.note;
+  delete rec.omittedWithoutId;
   // The edge is published only when it really is a NON-EMPTY list, minus any
   // id-less child — and that drop is counted and noted (CC-DATA-60), exactly as
   // the listing does, so an album of three that lists two does not read as an

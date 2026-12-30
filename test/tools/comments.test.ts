@@ -3021,6 +3021,40 @@ test('list_comment_replies logs the comment it read and how wide the read was', 
   );
 });
 
+test('list_comments retains replies whose inline parents are omitted (CC-COM-16, CC-COM-27)', async () => {
+  const { req } = fakeReq(() => ({
+    data: [
+      { replies: { data: [{ id: 'r1' }] } },
+      { id: 'r1', username: 'reader' },
+      { id: 'c1', replies: { data: [{ id: '', replies: { data: [{ id: 'r2' }] } }] } },
+      { id: 'r2', text: 'second' },
+    ],
+    paging: {},
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    assert.equal(res.isError, undefined);
+    assert.deepEqual(res.structuredContent, {
+      items: [
+        { id: 'r1', username: fence('reader') },
+        { id: 'c1', replies: [] },
+        { id: 'r2', text: fence('second') },
+      ],
+      paging: { truncated: false },
+      omittedWithoutId: 2,
+      note:
+        'omitted 2 comments Instagram returned without a usable id (nothing can address an object ' +
+        'with no id), so the thread holds more comments than this result lists',
+    });
+  } finally {
+    await live.close();
+  }
+});
+
 test('list_comments reports a single id-less comment in the singular', async () => {
   const res = await tool('instagram_list_comments').handler(
     { mediaId: 'M1' },

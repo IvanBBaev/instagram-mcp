@@ -1382,6 +1382,30 @@ test('reply de-duplication walks nested threads and spans fetchAll pages, leavin
   assert.equal(JSON.stringify(res).includes('IGQ_SECRET'), false, 'the next URL is never kept');
 });
 
+test('only visible reply paths suppress top-level copies across pages (CC-COM-27)', async () => {
+  const { req } = fakeReq((opts) =>
+    opts.params?.after === undefined
+      ? {
+          data: [
+            { replies: { data: [{ id: 'r1' }] } },
+            { id: 'c1', replies: { data: [{ id: '' }, { id: 'r2' }] } },
+          ],
+          paging: { cursors: { after: 'next' }, next: 'n' },
+        }
+      : {
+          data: [{ id: 'r1', username: 'first' }, { id: '' }, { id: 'r2', username: 'second' }],
+          paging: {},
+        },
+  );
+  const res = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+  assert.deepEqual(res.items, [
+    { replies: [{ id: 'r1' }] },
+    { id: 'c1', replies: [{ id: '' }, { id: 'r2', username: 'second' }] },
+    { id: 'r1', username: 'first' },
+    { id: '' },
+  ]);
+});
+
 test('reply de-duplication leaves id-less entries, wrong types and distinct replies untouched (CC-COM-27)', async () => {
   // The pass runs over the same cast body as the rest of the layer (CC-COM-16):
   // `data` can hold `null`, a scalar, a numeric `id`, or a reply without one.

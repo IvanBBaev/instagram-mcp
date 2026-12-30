@@ -295,16 +295,20 @@ export interface ListCommentsParams extends PageParams {
  * is no top-level list beside it.
  */
 function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
-  const byId = new Map<string, Comment>();
-  for (const comment of items) {
-    if (comment && typeof comment.id === 'string') byId.set(comment.id, comment);
+  // The tool omits an id-less comment and its entire subtree (CC-COM-16).
+  // A reply there cannot stand in for its addressable top-level copy.
+  function hasId(comment: Comment): boolean {
+    return typeof comment?.id === 'string' && comment.id !== '';
   }
+  const visible = items.filter(hasId);
+  const byId = new Map<string, Comment>();
+  for (const comment of visible) byId.set(comment.id, comment);
   const nestedIds = new Set<string>();
 
   function reconcile(comment: Comment): void {
-    if (!comment || !Array.isArray(comment.replies)) return;
+    if (!Array.isArray(comment.replies)) return;
     for (const reply of comment.replies) {
-      if (!reply || typeof reply.id !== 'string') continue;
+      if (!hasId(reply)) continue;
       nestedIds.add(reply.id);
       const duplicate = byId.get(reply.id);
       if (typeof reply.username !== 'string' && typeof duplicate?.username === 'string') {
@@ -316,7 +320,7 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     }
   }
 
-  for (const comment of items) reconcile(comment);
+  for (const comment of visible) reconcile(comment);
   return items.filter((c) => !nestedIds.has(c?.id));
 }
 

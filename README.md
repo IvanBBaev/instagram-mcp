@@ -256,14 +256,15 @@ out of an explicit list, so the token is always diagnosable in-band.
 does contain write tools, so selecting it forces every package it resolves
 to read-only, exactly as if `IG_PACKAGES_READONLY` had listed them all. No tool
 that posts, hides, deletes or toggles anything is ever registered under `reader`
-— that is why it exposes 17 tools and not 23. A hand-written package list is not
+— that is why it exposes 21 tools and not 27. A hand-written package list is not
 a read-only boundary; only the profile name (or `IG_PACKAGES_READONLY`) is.
 
 Auth-path capability filtering runs on top: a tool restricted to one login path
 is registered only when at least one configured profile is on that path, and the
 per-call guard still rejects a mismatched `account` argument. So a deployment
-with Path A credentials only drops the four `fb-login`-only tools
-(`instagram_list_linked_accounts` plus the three discovery tools), while adding a
+with Path A credentials only drops the eight `fb-login`-only tools
+(`instagram_list_linked_accounts`, `instagram_delete_media`, the two mention tools
+and the four discovery tools), while adding a
 single Path B profile alongside brings them back.
 
 ## Tools

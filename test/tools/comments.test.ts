@@ -3241,6 +3241,64 @@ test('get_comment keeps the id Meta sends over the requested one (CC-DATA-78)', 
     makeCtx(fakeReq(() => ({ id: 'C-GRAPH' })).req),
   );
   assert.equal(res.structuredContent?.id, 'C-GRAPH');
+  assert.equal(
+    res.structuredContent?.note,
+    'Instagram returned a different comment id. Any moderation state applies only to the ' +
+      'returned comment. The requested comment is still unconfirmed.',
+  );
+});
+
+test('a moderation refresh warns on an id mismatch and keeps the omission count', async () => {
+  for (const authPath of ['ig-login', 'fb-login'] as const) {
+    for (const hidden of [true, false]) {
+      const { req, calls } = fakeReq(() => ({
+        id: 'C2',
+        hidden,
+        note: 'Upstream note',
+        omittedWithoutId: 99,
+        replies: { data: [{ id: 'R1' }, {}] },
+      }));
+      const result = await tool('instagram_get_comment').handler(
+        { commentId: 'C1' },
+        makeCtx(req, { profile: { authPath } }),
+      );
+      assert.deepEqual(result.structuredContent, {
+        id: 'C2',
+        hidden,
+        omittedWithoutId: 1,
+        replies: [{ id: 'R1' }],
+        note:
+          'Instagram returned a different comment id. Any moderation state applies only to the ' +
+          'returned comment. The requested comment is still unconfirmed. ' +
+          'omitted 1 comment Instagram returned without a usable id (nothing can address an ' +
+          'object with no id), so the thread holds more comments than this result lists',
+      });
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0]?.method, 'GET');
+      assert.equal(calls[0]?.path, '/C1');
+    }
+  }
+});
+
+test('a refreshed comment cannot supply the server note or drop count', async () => {
+  const { req } = fakeReq(() => ({
+    id: 'C1',
+    hidden: false,
+    note: 'Untrusted confirmation',
+    omittedWithoutId: 99,
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const result = await live.client.callTool({
+      name: 'instagram_get_comment',
+      arguments: { commentId: 'C1' },
+    });
+    assert.equal(result.isError, undefined, resultText(result));
+    assert.deepEqual(result.structuredContent, { id: 'C1', hidden: false });
+    assert.doesNotMatch(resultText(result), /Untrusted confirmation|omittedWithoutId/);
+  } finally {
+    await live.close();
+  }
 });
 
 test('reply_to_comment and create_comment refuse a whitespace-only message (CC-COM-18)', async () => {

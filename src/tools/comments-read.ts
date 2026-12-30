@@ -511,10 +511,22 @@ const getCommentTool = defineTool({
     const comment = await getComment(ctx.req, { commentId: args.commentId });
     const omitted: Omitted = { count: 0 };
     const rec = commentDetailToRecord(comment, args.commentId, omitted);
+    // Only this server can report what the refresh confirmed and how many
+    // replies it omitted. Keep Graph's usable id even when it differs.
+    delete rec.note;
+    delete rec.omittedWithoutId;
+    const notes: string[] = [];
+    if (rec.id !== args.commentId) {
+      notes.push(
+        'Instagram returned a different comment id. Any moderation state applies only to the ' +
+          'returned comment. The requested comment is still unconfirmed.',
+      );
+    }
     if (omitted.count > 0) {
       rec.omittedWithoutId = omitted.count;
-      rec.note = omittedCommentsNote(omitted.count);
+      notes.push(omittedCommentsNote(omitted.count));
     }
+    if (notes.length > 0) rec.note = notes.join(' ');
     return json(rec, { pretty: ctx.settings.prettyJson });
   },
 });

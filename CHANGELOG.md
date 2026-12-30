@@ -274,6 +274,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_comment` warns when a refresh returns a different comment
+  ID. Any hidden state applies to the returned comment. The warning appears
+  alongside the count of replies omitted for missing IDs.
 - A non-boolean `success` flag on a comment moderation request now reports an
   uncertain outcome. Check the current moderation state before repeating the
   action. The write journal no longer records such responses as completed.

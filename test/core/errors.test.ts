@@ -1178,6 +1178,35 @@ test('code 368 (temporarily blocked for abuse) is upstream even under OAuthExcep
   }
 });
 
+test('publishing codes keep their own kind under OAuthException, never auth (CC-PUB-76)', () => {
+  // Every row is from Meta's error-codes page, whose own sample body carries
+  // `type: 'OAuthException'`. The token is fine in all of them.
+  const rows: [code: number, subcode: number, kind: string][] = [
+    [352, 2207026, 'validation'],
+    [9004, 2207052, 'validation'],
+    [36000, 2207004, 'validation'],
+    [36001, 2207005, 'validation'],
+    [36003, 2207009, 'validation'],
+    [36004, 2207010, 'validation'],
+    [-2, 2207020, 'validation'],
+    [-2, 2207003, 'upstream'],
+    [-1, 2207001, 'upstream'],
+    [-1, 2207032, 'upstream'],
+    [-1, 2207053, 'upstream'],
+    [25, 2207050, 'upstream'],
+  ];
+  for (const [code, subcode, kind] of rows) {
+    const label = `${code} / ${subcode}`;
+    const body = { type: 'OAuthException', code, error_subcode: subcode };
+    assert.equal(mapGraphError(400, envelope(body)).kind, kind, label);
+    // The code alone decides, except for 2207020, which narrows code -2.
+    if (subcode !== 2207020) {
+      const bare = mapGraphError(400, envelope({ type: 'OAuthException', code }));
+      assert.equal(bare.kind, kind, `${code} without a subcode`);
+    }
+  }
+});
+
 test('a recognised code outranks the OAuthException type: code 4 stays rate_limit', () => {
   // Meta also stamps `OAuthException` on throttles and permission failures.
   // Those numbered codes are the more specific signal and are decided by rule 2

@@ -64,6 +64,10 @@ hierarchy; handlers and the model branch on `kind`.
 | 9007 / subcode 2207027 | Media not ready for publish yet | Keep polling container status — do **not** re-create |
 | 9 / subcode 2207042 | Publishing quota exceeded | Surfaces as a `rate_limit` error; a write is never retried. No quota-reset info is fetched |
 | 368 | Temporarily blocked for misusing a feature (often stamped `OAuthException`) | `kind: upstream`, never `auth`: the token is fine and re-authenticating does not lift the block (CC-COM-22) |
+| 352, 9004, 36000, 36001, 36003, 36004 | Media or caption refused: video format, media URL not fetchable, image size, image format, aspect ratio, caption length (stamped `OAuthException`) | `kind: validation`, never `auth`: change the media, its URL or the caption (CC-PUB-76) |
+| — / subcode 2207020 | Uploaded media expired (arrives with code -2) | `kind: validation`: re-create the container |
+| -1, -2 | Upload failed on Meta's side, or the media download timed out | `kind: upstream`; a write is never retried |
+| 25 | Instagram account inactive, checkpointed or restricted | `kind: upstream`, never `auth`: the owner clears it in the Instagram app (CC-PUB-76) |
 | — / subcode 2207051 | Spam/integrity restriction | **Never auto-retry**; surface Meta's `error_user_msg` verbatim |
 | 2 / 1 / 500-class | Transient Meta-side | retry per matrix, then `kind: upstream` with `fbtrace_id` |
 | *(no recognised code)* + `type: OAuthException` | Authentication failure Meta marked but did not number | `kind: auth` — tie-breaker, never retried |

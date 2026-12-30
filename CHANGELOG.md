@@ -274,6 +274,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Publishing errors no longer read as a dead token. Meta marks them
+  `OAuthException`, so an unsupported video or image format, a media URL it
+  cannot fetch, a wrong aspect ratio, an oversized image or a long caption came
+  back as `auth`; they are now `validation`. A failed or timed-out upload on
+  Meta's side and a restricted Instagram account are now `upstream`
+  (CC-PUB-76).
 - On Windows, saving credentials while another `login` or `refresh` was just
   finishing could fail with `EPERM` and lose the new token. The writer now
   waits its turn, as on other platforms (CC-CFG-94).

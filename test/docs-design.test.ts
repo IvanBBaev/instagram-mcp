@@ -330,7 +330,8 @@ function taxonomyRows(): readonly TaxonomyRow[] {
       codes.push(Number(a), Number(b));
       return ' ';
     });
-    for (const m of rest.matchAll(/\d+/g)) codes.push(Number(m[0]));
+    // Graph has negative codes (-1, -2); without the sign they read as 1 and 2.
+    for (const m of rest.matchAll(/-?\d+/g)) codes.push(Number(m[0]));
 
     rows.push({
       codes,
@@ -357,7 +358,7 @@ function numericConst(path: string, name: string): number {
  */
 function ladderCodes(): number[] {
   const src = read('src/core/errors.ts');
-  const singles = [...src.matchAll(/code === (\d+)/g)].flatMap((m) =>
+  const singles = [...src.matchAll(/code === (-?\d+)/g)].flatMap((m) =>
     m[1] === undefined ? [] : [Number(m[1])],
   );
   const bands = [...src.matchAll(/code >= (\d+) && code <= (\d+)/g)].flatMap((m) =>

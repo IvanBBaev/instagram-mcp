@@ -232,6 +232,10 @@ function parseErrorEnvelope(body: unknown): GraphErrorFields {
  *   9007 / subcode 2207027               → upstream    (media not ready — keep polling)
  *   1, 2, 500-class                      → upstream    (transient Meta-side)
  *   368                                  → upstream    (temporary abuse block, CC-COM-22)
+ *   352, 9004, 36000, 36001, 36003, 36004 → validation (media or caption refused, CC-PUB-76)
+ *   subcode 2207020                      → validation  (uploaded media expired — re-create)
+ *   -1, -2                               → upstream    (Meta-side upload failure / timeout)
+ *   25                                   → upstream    (Instagram account restricted, CC-PUB-76)
  *   subcode 2207051                      → upstream    (spam/integrity — see the case note)
  *   type OAuthException, no known code   → auth        (dead token — re-authenticate)
  */
@@ -259,6 +263,7 @@ function deriveKind(
     case 2207027: // media not ready for publish yet — keep polling
       return 'upstream';
     case 2207008: // container expired (24 h unpublished) — re-create
+    case 2207020: // uploaded media expired — re-create (code -2, CC-PUB-76)
       return 'validation';
     default:
       break;
@@ -291,6 +296,23 @@ function deriveKind(
     // Temporary abuse block (CC-COM-4). Meta stamps it `OAuthException`, so
     // without this rung rule 3 read it as a dead token (CC-COM-22).
     if (code === 368) return 'upstream';
+    // The publishing codes of Meta's error-codes page (CC-PUB-76). Meta stamps
+    // these `OAuthException` too, so rule 3 read a wrong aspect ratio as a dead
+    // token. The media, its URL or the caption has to change:
+    if (
+      code === 352 || // unsupported video format
+      code === 9004 || // media could not be fetched from the URL
+      code === 36000 || // image too large
+      code === 36001 || // unsupported image format
+      code === 36003 || // unsupported aspect ratio
+      code === 36004 // caption too long
+    ) {
+      return 'validation';
+    }
+    // Meta-side upload failures (-1) and download timeouts (-2), and a
+    // restricted Instagram account (25), which only its owner can clear in the
+    // app: like 368, neither a new token nor another scope lifts it.
+    if (code === -1 || code === -2 || code === 25) return 'upstream';
   }
 
   // 3. `error.type` — the OAuthException tie-breaker (CC-AUTH-23).

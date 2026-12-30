@@ -970,6 +970,36 @@ test('a write Graph declined with success:false is raised, not reported as done 
   assert.equal(existsSync(journal), false, 'nothing was journaled');
 });
 
+test('a malformed success flag cannot confirm or journal comment moderation', async () => {
+  const journal = join(journalDir, 'unconfirmed-moderation.jsonl');
+  const runs: Array<[string, Record<string, unknown>]> = [
+    ['instagram_hide_comment', { commentId: 'C1' }],
+    ['instagram_unhide_comment', { commentId: 'C1' }],
+    ['instagram_delete_comment', { commentId: 'C1' }],
+    ['instagram_set_comments_enabled', { mediaId: 'M1', enabled: false }],
+    ['instagram_set_comments_enabled', { mediaId: 'M1', enabled: true }],
+  ];
+  for (const success of ['false', 'true', null, 0, 1, [], { note: 'untrusted text' }]) {
+    for (const [name, args] of runs) {
+      const { req, calls } = fakeReq(() => ({ success }));
+      const ctx = makeCtx(req, { settings: { allowDestructive: true, writeJournal: journal } });
+      await assert.rejects(
+        async () => tool(name).handler({ ...args, apply: true }, ctx),
+        (error: unknown) => {
+          assert.ok(error instanceof InstagramError);
+          assert.equal(error.kind, 'upstream');
+          assert.match(error.message, /invalid success flag/);
+          assert.match(error.message, /Check the current moderation state/);
+          assert.doesNotMatch(error.message, /untrusted text|declined/);
+          return true;
+        },
+      );
+      assert.equal(calls.length, 1, name);
+      assert.equal(existsSync(journal), false, name);
+    }
+  }
+});
+
 test('an acknowledgement without a success key is not read as a refusal', async () => {
   // An absent key discloses nothing; only an explicit `false` is a
   // refusal, so the write still reports and journals as before.

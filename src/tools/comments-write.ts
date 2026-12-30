@@ -26,7 +26,6 @@ import {
   replyToComment,
   setCommentHidden,
   setCommentsEnabled,
-  type CommentWriteResult,
 } from '../api/comments.js';
 
 /**
@@ -38,24 +37,32 @@ import {
  * done would tell the model the comment is hidden and journal a write that never
  * happened, so the refusal is raised instead: the gate journals only a result
  * that is not an error. An ack with no `success` key discloses nothing and is
- * left alone rather than read as a refusal.
+ * left alone rather than read as a refusal. A malformed flag leaves the
+ * outcome unknown. The operator should check the current state before retrying.
  */
-function assertAcknowledged(ack: CommentWriteResult, action: string): void {
+function assertAcknowledged(ack: unknown, action: string): void {
   // An error envelope delivered with HTTP 200 carries no `success` key, so the
   // check below would wave it through as a silent ack; map it as the same body
   // on a 4xx would be mapped (see `tools/ack.ts`).
   assertNoErrorEnvelope(ack);
-  // CC-COM-21: `core/http.ts` hands back `JSON.parse(text)` unchanged, so the
-  // body can be a bare scalar. A bare `false` is Graph's legacy form of the same
-  // refusal and must not read as `undefined` (done); `null` would throw a raw
-  // TypeError. Any other non-object discloses nothing, like an absent key.
-  const declined =
-    (ack as unknown) === false ||
-    (typeof ack === 'object' && ack !== null && ack.success === false);
-  if (declined) {
+  // CC-COM-21: legacy bare false is a refusal. Keep accepting a silent
+  // acknowledgement, including null, when no flag was supplied.
+  let success: unknown;
+  if (ack === false) success = false;
+  else if (typeof ack === 'object' && ack !== null && 'success' in ack) success = ack.success;
+  else return;
+
+  if (success === false) {
     throw new InstagramError(`Instagram declined to ${action} (success: false).`, {
       kind: 'upstream',
     });
+  }
+  if (success !== true) {
+    throw new InstagramError(
+      `Instagram returned an invalid success flag for the request to ${action}. ` +
+        'Check the current moderation state before trying again.',
+      { kind: 'upstream' },
+    );
   }
 }
 

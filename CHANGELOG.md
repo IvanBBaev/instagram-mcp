@@ -274,6 +274,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A non-boolean `success` flag on a comment moderation request now reports an
+  uncertain outcome. Check the current moderation state before repeating the
+  action. The write journal no longer records such responses as completed.
 - Publishing and comment previews now warn when they differ from what is sent:
   invisible or text-direction characters, text that looks like an access token,
   and a user name or password in a media URL. The applied result repeats the

@@ -298,6 +298,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_list_comments` keeps a top-level reply when its inline copy
   would disappear with a parent that has no ID. Empty IDs no longer
   count as duplicates or hide omissions (CC-COM-16, CC-COM-27).
+- `instagram_list_comments` keeps the author of an inline reply when
+  overlapping pages repeat the reply without its username (CC-COM-27).
 - A status response naming a different container stops a new or resumed
   post before publishing. The status tool still shows the returned ID.
 - `instagram_get_comment` warns when a refresh returns a different comment

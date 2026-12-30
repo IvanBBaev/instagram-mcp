@@ -1382,6 +1382,38 @@ test('reply de-duplication walks nested threads and spans fetchAll pages, leavin
   assert.equal(JSON.stringify(res).includes('IGQ_SECRET'), false, 'the next URL is never kept');
 });
 
+test('overlapping pages keep the last disclosed author of an inline reply (CC-COM-27)', async () => {
+  const { req, calls } = fakeReq((opts) =>
+    opts.params?.after === undefined
+      ? {
+          data: [
+            { id: 'c1', replies: { data: [{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }] } },
+            { id: 'r1', from: { username: 'reader' } },
+            { id: 'r2', username: 'earlier' },
+            { id: 'r3', username: '' },
+          ],
+          paging: { cursors: { after: 'next' }, next: 'n' },
+        }
+      : {
+          data: [{ id: 'r1' }, { id: 'r2', username: 'later' }, { id: 'r3', username: null }],
+          paging: {},
+        },
+  );
+  const res = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(res.items, [
+    {
+      id: 'c1',
+      replies: [
+        { id: 'r1', username: 'reader' },
+        { id: 'r2', username: 'later' },
+        { id: 'r3', username: '' },
+      ],
+    },
+  ]);
+  assert.equal(res.truncated, false);
+});
+
 test('only visible reply paths suppress top-level copies across pages (CC-COM-27)', async () => {
   const { req } = fakeReq((opts) =>
     opts.params?.after === undefined

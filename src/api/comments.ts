@@ -301,8 +301,12 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     return typeof comment?.id === 'string' && comment.id !== '';
   }
   const visible = items.filter(hasId);
-  const byId = new Map<string, Comment>();
-  for (const comment of visible) byId.set(comment.id, comment);
+  // Pages can overlap. A repeated copy without an author must not erase
+  // the last username disclosed for the reply on an earlier page.
+  const authors = new Map<string, string>();
+  for (const comment of visible) {
+    if (typeof comment.username === 'string') authors.set(comment.id, comment.username);
+  }
   const nestedIds = new Set<string>();
 
   function reconcile(comment: Comment): void {
@@ -310,9 +314,9 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     for (const reply of comment.replies) {
       if (!hasId(reply)) continue;
       nestedIds.add(reply.id);
-      const duplicate = byId.get(reply.id);
-      if (typeof reply.username !== 'string' && typeof duplicate?.username === 'string') {
-        reply.username = duplicate.username;
+      const username = authors.get(reply.id);
+      if (typeof reply.username !== 'string' && username !== undefined) {
+        reply.username = username;
       }
       // A reply can itself be a parent, and Graph duplicates threads at any
       // depth, so the walk descends the whole thread it just cleaned.

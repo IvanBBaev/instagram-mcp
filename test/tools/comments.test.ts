@@ -2834,6 +2834,41 @@ function resultText(res: unknown): string {
 const UNUSABLE_CURSOR_TEXT =
   'the edge returned an unusable cursor (no way to continue) — the listing may be incomplete';
 
+test('real McpServer: ignore false reply truncation reports (CC-COM-15)', async () => {
+  const comment = {
+    id: 'C1',
+    repliesTruncated: true,
+    replies: {
+      data: [{ id: 'R1', repliesTruncated: 'stale' }],
+      paging: { cursors: { after: 'A' } },
+    },
+  };
+  const { req, calls } = fakeReq(({ path }) =>
+    path === '/M1/comments' ? { data: [comment] } : { ...comment, hidden: false },
+  );
+  const live = await liveCommentsServer(req);
+  try {
+    const listed = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    const detail = await live.client.callTool({
+      name: 'instagram_get_comment',
+      arguments: { commentId: 'C1' },
+    });
+    const expected = { id: 'C1', replies: [{ id: 'R1' }] };
+    assert.deepEqual(listed.structuredContent, {
+      items: [expected],
+      paging: { truncated: false },
+    });
+    assert.deepEqual(detail.structuredContent, { ...expected, hidden: false });
+    const paths = calls.map((call) => call.path);
+    assert.deepEqual(paths, ['/M1/comments', '/C1']);
+  } finally {
+    await live.close();
+  }
+});
+
 test('real McpServer: list_comments counts id-less comments and replies instead of failing the page (CC-COM-16)', async () => {
   // Every comment schema requires `id`, and the SDK validates structured content,
   // so ONE id-less comment — or one id-less reply three levels down — used to

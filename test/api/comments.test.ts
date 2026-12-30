@@ -621,6 +621,23 @@ test('a reply thread Graph cut at its first page is marked, and a complete one i
   });
 });
 
+test('only reply paging sets repliesTruncated at any depth (CC-COM-15)', async () => {
+  const reply = { id: 'R1', repliesTruncated: true, extra: 'keep' };
+  const thread = {
+    id: 'C1',
+    repliesTruncated: false,
+    replies: { data: [reply], paging: { next: 'https://example.invalid/next' } },
+  };
+  const { req } = fakeReq(() => thread);
+  assert.deepEqual(await getComment(req, { commentId: 'C1' }), {
+    id: 'C1',
+    repliesTruncated: true,
+    replies: [{ id: 'R1', extra: 'keep' }],
+  });
+  assert.equal(reply.repliesTruncated, true);
+  assert.equal(thread.repliesTruncated, false);
+});
+
 test('getComment propagates an InstagramError for a deleted comment (CC-DATA-5)', async () => {
   const { req } = fakeReq(() => {
     throw new InstagramError('object no longer exists', { kind: 'validation', code: 100 });

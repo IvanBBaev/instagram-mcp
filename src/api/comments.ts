@@ -193,6 +193,9 @@ function normalizeComment(raw: RawComment): Comment {
   if (raw === null || typeof raw !== 'object') return raw;
   const { replies, from, ...rest } = raw;
   const comment: Comment = { ...rest };
+  // Only the inline edge can say that the thread continues (CC-COM-15).
+  // A same-named extra field could invent a cut or fail SDK validation.
+  delete comment.repliesTruncated;
   // An author Graph disclosed only inside `from` is still a known author
   // (CC-COM-26). `from` is consumed here and never reaches the domain object:
   // its `id` is another opaque identifier the tools never ask for, and its
@@ -251,6 +254,7 @@ function repliesContinue(replies: RawComment['replies']): boolean {
 function normalizeCommentDetail(raw: RawCommentDetail): CommentDetail {
   const { replies, from, ...rest } = raw;
   const detail: CommentDetail = { ...rest };
+  delete detail.repliesTruncated;
   // The same author fold as {@link normalizeComment} (CC-COM-26), so the two
   // bodies stay identical up to their declared types, as documented above.
   if (typeof from?.username === 'string' && !detail.username) detail.username = from.username;

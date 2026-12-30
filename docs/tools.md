@@ -77,6 +77,11 @@ story and reel cover; PNG is not supported), ≤ 8 MB, aspect 0.8–1.91; reels 
 min, **≤ 300 MB**; stories video 3–60 s, ≤ 100 MB *[verified 2026-07-21 against
 official docs; re-read 2026-12-22]*.
 
+**Hashtags.** Instagram has allowed up to 5 hashtags per post or reel since 2025-12-18,
+while Meta's API reference still says 30. A caption with 6–30 hashtags is therefore not
+refused: the container tool, `post_image` and `post_reel` add a warning to the preview
+and to the applied result (CC-PUB-77).
+
 **Format hints and the composite preview.** A still-image field (feed image, story
 image, reel cover) whose URL's last path segment ends in a clearly non-JPEG image
 extension draws the "suggests a non-JPEG image" warning; one ending in a video

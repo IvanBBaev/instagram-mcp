@@ -27,6 +27,7 @@ import {
   CAROUSEL_MIN,
   CONTAINER_MEDIA_TYPES,
   MAX_CAPTION_CODEPOINTS,
+  hashtagCountWarning,
   MAX_HASHTAGS,
   MAX_MENTIONS,
 } from '../../src/api/media-spec.js';
@@ -115,6 +116,16 @@ test('the caption limits are the exact numbers Instagram documents', () => {
   assert.equal(MAX_CAPTION_CODEPOINTS, 2200);
   assert.equal(MAX_HASHTAGS, 30);
   assert.equal(MAX_MENTIONS, 20);
+});
+
+test('hashtagCountWarning is silent at 5 hashtags and warns from the 6th (CC-PUB-77)', () => {
+  const stats = (hashtags: number) => ({ codePoints: 1, hashtags, mentions: 9 });
+  assert.equal(hashtagCountWarning(stats(5)), undefined);
+  assert.equal(
+    hashtagCountWarning(stats(6)),
+    'Caption has 6 hashtags; Instagram allows up to 5 per post. ' +
+      'Instagram may refuse the post or publish it without the caption.',
+  );
 });
 
 test('assertCaptionWithinLimits rejects the first caption past 2200 code points', () => {

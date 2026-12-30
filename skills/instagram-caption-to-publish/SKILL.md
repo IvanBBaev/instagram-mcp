@@ -24,7 +24,7 @@ fetches the file, not before.
 
 ## Steps
 
-1. Draft a caption from the brief: at most 2200 characters, at most 30 hashtags
+1. Draft a caption from the brief: at most 2200 characters, at most 5 hashtags
    and at most 20 @mentions. Show it to the user and revise until they approve
    it. For images, also draft one alt text per image (at most 1000 characters
    each) and get it approved with the caption.

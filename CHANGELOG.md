@@ -274,6 +274,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A caption with more than 5 hashtags now draws a warning in the preview and the
+  result. Instagram has allowed up to 5 per post since December 2025; the server
+  mentioned only the 30 in Meta's API reference, which is still where it
+  refuses. The caption prompt and skill ask for at most 5 (CC-PUB-77).
 - Publishing errors no longer read as a dead token. Meta marks them
   `OAuthException`, so an unsupported video or image format, a media URL it
   cannot fetch, a wrong aspect ratio, an oversized image or a long caption came

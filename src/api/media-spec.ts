@@ -5,7 +5,8 @@
  * before Meta fetches the URL at container creation. This module therefore
  * enforces only what is structurally checkable from the request itself:
  *
- *   - captions: code-point length ≤ 2200, ≤ 30 hashtags, ≤ 20 @mentions;
+ *   - captions: code-point length ≤ 2200, ≤ 30 hashtags, ≤ 20 @mentions (more
+ *     than 5 hashtags warns);
  *   - media URLs: well-formed `https://` (a clearly non-JPEG or video extension
  *     on a still-image field warns, but is never treated as proof — format
  *     stays unverifiable pre-fetch);
@@ -24,8 +25,14 @@ import { INSTAGRAM_USERNAME_PATTERN } from './discovery.js';
 
 /** Caption cap, counted in Unicode code points (CC-PUB-9/10/11). */
 export const MAX_CAPTION_CODEPOINTS = 2200;
-/** Maximum hashtags allowed in a caption. */
+/** Maximum hashtags allowed in a caption: the cap Meta's `/media` reference states. */
 export const MAX_HASHTAGS = 30;
+/**
+ * Hashtags Instagram itself allows on a post or reel since 2025-12-18. Meta's API
+ * reference still says 30 and does not say what the API does with 6-30, so more
+ * than this warns instead of being refused (CC-PUB-77).
+ */
+export const INSTAGRAM_HASHTAG_LIMIT = 5;
 /** Maximum @mentions allowed in a caption. */
 export const MAX_MENTIONS = 20;
 /** Maximum user tags on one post (Meta's tagging limit). */
@@ -220,6 +227,18 @@ export function assertCaptionWithinLimits(caption: string): CaptionStats {
     );
   }
   return stats;
+}
+
+/**
+ * A non-fatal warning when a caption has more hashtags than Instagram allows on
+ * a post ({@link INSTAGRAM_HASHTAG_LIMIT}), else `undefined` (CC-PUB-77).
+ */
+export function hashtagCountWarning(stats: CaptionStats): string | undefined {
+  if (stats.hashtags <= INSTAGRAM_HASHTAG_LIMIT) return undefined;
+  return (
+    `Caption has ${stats.hashtags} hashtags; Instagram allows up to ${INSTAGRAM_HASHTAG_LIMIT} per post. ` +
+    'Instagram may refuse the post or publish it without the caption.'
+  );
 }
 
 // --- URL validation ---------------------------------------------------------

@@ -2316,6 +2316,7 @@ test('the shared input fields document the rules a model cannot infer', () => {
   const caption = tool('instagram_create_media_container').input.caption?.description ?? '';
   assert.equal(caption.includes('≤ 2200 characters'), true);
   assert.equal(caption.includes('≤ 30 hashtags'), true);
+  assert.equal(caption.includes('up to 5 hashtags per post'), true);
   assert.equal(caption.includes('≤ 20 @mentions'), true);
 
   const location = tool('instagram_create_media_container').input.locationId?.description ?? '';
@@ -3131,6 +3132,56 @@ test('a clean .jpg is hinted nowhere — the warnings key stays absent on every 
   for (const [where, res] of cases) {
     const details = res.structuredContent?.details as Record<string, unknown> | undefined;
     assert.equal('warnings' in (details ?? {}), false, `${where} invented a warnings key`);
+  }
+});
+
+test('a caption over 5 hashtags warns on every captioned publishing tool (CC-PUB-77)', async () => {
+  const tags = (n: number): string => Array.from({ length: n }, (_, i) => `#t${i}`).join(' ');
+  const responder = (opts: IgRequestOptions): unknown => {
+    if (opts.path === '/999/media_publish') return { id: 'M1' };
+    return { id: 'C1', status_code: 'FINISHED' };
+  };
+  const imageUrl = 'https://cdn/pic.jpg';
+  const videoUrl = 'https://cdn/v.mp4';
+  const create = tool('instagram_create_media_container');
+  type Run = (caption: string, apply: boolean, ctx: ToolContext) => Promise<ToolResult>;
+  const cases: Array<[string, Run]> = [
+    [
+      'create_media_container',
+      async (caption, apply, ctx) => create.handler({ imageUrl, caption, apply }, ctx),
+    ],
+    [
+      'post_image',
+      (caption, apply, ctx) => runPostImage({ imageUrls: [imageUrl], caption, apply }, ctx),
+    ],
+    ['post_reel', (caption, apply, ctx) => runPostReel({ videoUrl, caption, apply }, ctx)],
+  ];
+
+  for (const [where, run] of cases) {
+    // At Instagram's own limit there is nothing to say.
+    const quiet = await run(tags(5), false, makeCtx(fakeReq(responder).req));
+    assert.equal(previewWarnings(quiet), undefined, `${where} warns at 5`);
+
+    for (const count of [6, 30]) {
+      const expected = [
+        `Caption has ${count} hashtags; Instagram allows up to 5 per post. ` +
+          'Instagram may refuse the post or publish it without the caption.',
+      ];
+      const preview = await run(tags(count), false, makeCtx(fakeReq(responder).req));
+      assert.deepEqual(previewWarnings(preview), expected, `${where} preview at ${count}`);
+
+      // The warning does not block the write, and the caption is sent whole.
+      const { req, calls } = fakeReq(responder);
+      const applied = await run(tags(count), true, makeCtx(req));
+      assert.deepEqual(applied.structuredContent?.warnings, expected, `${where} at ${count}`);
+      const sent = calls.find((c) => c.path === '/999/media')?.body?.caption;
+      assert.equal(sent, tags(count), `${where} changed the caption`);
+    }
+
+    // Above Meta's documented 30 it is still a refusal, before any request.
+    const refused = fakeReq(responder);
+    await assert.rejects(() => run(tags(31), true, makeCtx(refused.req)), InstagramError);
+    assert.equal(refused.calls.length, 0, `${where} sent a request at 31`);
   }
 });
 
@@ -4341,7 +4392,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         caption: {
           type: 'string',
           description:
-            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram renders @mentions and #hashtags.',
+            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram allows up to 5 hashtags per post; more draws a warning. Instagram renders @mentions and #hashtags.',
         },
         locationId: {
           type: 'string',
@@ -4563,7 +4614,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         caption: {
           type: 'string',
           description:
-            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram renders @mentions and #hashtags.',
+            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram allows up to 5 hashtags per post; more draws a warning. Instagram renders @mentions and #hashtags.',
         },
         locationId: {
           type: 'string',
@@ -4650,7 +4701,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
         caption: {
           type: 'string',
           description:
-            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram renders @mentions and #hashtags.',
+            'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). Instagram allows up to 5 hashtags per post; more draws a warning. Instagram renders @mentions and #hashtags.',
         },
         coverUrl: {
           type: 'string',

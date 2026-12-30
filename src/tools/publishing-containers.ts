@@ -49,6 +49,7 @@ import {
   assertHttpsUrl,
   containerMediaTypeSchema,
   httpsUrl,
+  hashtagCountWarning,
   imageUrlFormatWarning,
   userTagSchema,
   MAX_USER_TAGS,
@@ -162,7 +163,11 @@ const createMediaContainerTool = defineTool({
     // equivalent in the composite post tools, where the same call's stats are
     // summarised into the preview an operator approves, so an empty caption
     // there still has to be counted and shown.
-    if (args.caption !== undefined) assertCaptionWithinLimits(args.caption);
+    const warnings: string[] = [];
+    if (args.caption !== undefined) {
+      const hashtagWarning = hashtagCountWarning(assertCaptionWithinLimits(args.caption));
+      if (hashtagWarning !== undefined) warnings.push(hashtagWarning);
+    }
     if (args.imageUrl !== undefined) assertHttpsUrl(args.imageUrl, 'imageUrl');
     if (args.videoUrl !== undefined) assertHttpsUrl(args.videoUrl, 'videoUrl');
     if (args.coverUrl !== undefined) assertHttpsUrl(args.coverUrl, 'coverUrl');
@@ -269,7 +274,6 @@ const createMediaContainerTool = defineTool({
     // the same extension produce two identical lines. Left as is: the same
     // container cannot meaningfully carry both a feed `imageUrl` and a reel
     // `coverUrl`, and re-wording the message belongs to `api/media-spec.ts`.
-    const warnings: string[] = [];
     for (const url of [args.imageUrl, args.coverUrl]) {
       if (url === undefined) continue;
       const w = imageUrlFormatWarning(url);

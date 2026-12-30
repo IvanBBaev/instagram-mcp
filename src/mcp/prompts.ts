@@ -166,7 +166,7 @@ const captionToPublish = definePrompt({
       '"""',
       '',
       'Steps:',
-      '1. Draft a caption: at most 2200 characters, at most 30 hashtags and at most 20 @mentions. Show it to the user and revise until they approve it. If the brief has no media URL, ask for one.',
+      '1. Draft a caption: at most 2200 characters, at most 5 hashtags and at most 20 @mentions. Show it to the user and revise until they approve it. If the brief has no media URL, ask for one.',
       '2. Call `instagram_get_publishing_limit` and stop if the publishing quota is used up.',
       `3. Call \`${tool}\` with ${media}, the approved \`caption\` and \`apply: false\`. Show the user the preview it returns.`,
       `4. Only after the user explicitly confirms, call \`${tool}\` again with the same arguments and \`apply: true\`.`,

@@ -65,6 +65,7 @@ export const captionField = z
   .optional()
   .describe(
     'Caption text (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). ' +
+      'Instagram allows up to 5 hashtags per post; more draws a warning. ' +
       'Instagram renders @mentions and #hashtags.',
   );
 

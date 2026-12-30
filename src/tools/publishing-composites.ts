@@ -51,6 +51,7 @@ import {
   assertCaptionWithinLimits,
   assertCarouselSize,
   assertHttpsUrl,
+  hashtagCountWarning,
   httpsUrl,
   imageUrlFormatWarning,
   reelUserTagSchema,
@@ -158,7 +159,10 @@ export async function runPostImage(
     const warnings: string[] = [];
     let caption: Record<string, unknown> | undefined;
     if (args.caption !== undefined) {
-      caption = captionSummary(args.caption, assertCaptionWithinLimits(args.caption));
+      const stats = assertCaptionWithinLimits(args.caption);
+      caption = captionSummary(args.caption, stats);
+      const hashtagWarning = hashtagCountWarning(stats);
+      if (hashtagWarning !== undefined) warnings.push(hashtagWarning);
     }
     for (const url of imageUrls) assertHttpsUrl(url, 'imageUrl');
     // Equivalent-mutant note: `>=` here can be spelled `>` (or even
@@ -365,7 +369,10 @@ export async function runPostReel(
       if (coverWarning !== undefined) warnings.push(coverWarning);
     }
     if (args.caption !== undefined) {
-      caption = captionSummary(args.caption, assertCaptionWithinLimits(args.caption));
+      const stats = assertCaptionWithinLimits(args.caption);
+      caption = captionSummary(args.caption, stats);
+      const hashtagWarning = hashtagCountWarning(stats);
+      if (hashtagWarning !== undefined) warnings.push(hashtagWarning);
     }
 
     // Equivalent-mutant note: `?? undefined` is a no-op — `shareToFeed` is

@@ -304,6 +304,36 @@ test('a body with missing or wrong-typed fields leaves them absent and adds 0 to
   });
 });
 
+test('on: invalid profile counts cannot lower or inflate other profiles’ totals', async () => {
+  const calls: Call[] = [];
+  const responder = (p: ResolvedProfile): unknown =>
+    p.name === 'default'
+      ? BODIES.default
+      : { id: p.accountId, followers_count: -10, follows_count: 0, media_count: 1.5 };
+  const directory = fakeProfileDirectory(
+    { profiles: [defaultProfile, brandProfile], defaultName: 'default' },
+    (p) => ctxFor(p, calls, responder),
+  );
+  const ctx: ToolContext = { ...ctxFor(defaultProfile, calls, responder), profiles: directory };
+  const out = sc(await tool.handler({}, ctx));
+  const rows = out.profiles as Record<string, unknown>[];
+  assert.deepEqual(rows[1], {
+    name: 'brand',
+    authPath: 'fb-login',
+    accountId: brandProfile.accountId,
+    ok: true,
+    igId: brandProfile.accountId,
+    followsCount: 0,
+  });
+  assert.deepEqual(out.totals, {
+    profiles: 2,
+    ok: 2,
+    failed: 0,
+    followersCount: 100,
+    mediaCount: 7,
+  });
+});
+
 test('prettyJson pretty-prints the text block', async () => {
   const calls: Call[] = [];
   const res = await tool.handler(

@@ -27,14 +27,9 @@ import { getAccount } from '../api/account.js';
 import { toInstagramError } from '../core/errors.js';
 import { toProfileSummary, type ProfileSummary } from '../core/types.js';
 import type { ToolContext } from '../mcp/define.js';
+import { profileCount } from './profile-count.js';
 
 const PACKAGE = 'account';
-
-/** The value when it has the type the output schema declares, else `undefined`
- * (`api/account` casts the Graph body; see `tools/account.ts`). */
-function numberOrAbsent(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
-}
 
 const profileRow = z.object({
   name: z.string().describe('Configured profile name.'),
@@ -119,9 +114,9 @@ const accountsOverviewTool = defineTool({
           ok: true,
           igId: typeof profile.id === 'string' ? profile.id : undefined,
           username: typeof profile.username === 'string' ? fence(profile.username) : undefined,
-          followersCount: numberOrAbsent(profile.followersCount),
-          followsCount: numberOrAbsent(profile.followsCount),
-          mediaCount: numberOrAbsent(profile.mediaCount),
+          followersCount: profileCount(profile.followersCount),
+          followsCount: profileCount(profile.followsCount),
+          mediaCount: profileCount(profile.mediaCount),
         });
       } catch (err) {
         const e = toInstagramError(err);

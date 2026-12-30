@@ -274,6 +274,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_account` and `instagram_get_accounts_overview` omit invalid
+  follower, following and media counts. Negative, fractional or imprecise
+  numbers no longer distort totals or cause a profile read to fail.
 - `instagram_get_media` now reports only the carousel omissions it detects.
   Unrelated `note` and `omittedWithoutId` fields in an Instagram response
   can no longer introduce false warnings or cause a media read to fail.

@@ -1288,6 +1288,22 @@ async function liveCall(name: string, body: unknown): Promise<Record<string, unk
   }
 }
 
+test('real McpServer: overflowed or imprecise counts leave the rest of the profile usable', async () => {
+  const profile = await liveCall('instagram_get_account', {
+    id: '999',
+    username: 'handle',
+    followers_count: Number('1e309'),
+    follows_count: 0,
+    media_count: Number.MAX_SAFE_INTEGER + 1,
+  });
+  assert.equal(profile.isError, undefined, JSON.stringify(profile.content));
+  assert.deepEqual(profile.structuredContent, {
+    id: '999',
+    username: fence('handle'),
+    followsCount: 0,
+  });
+});
+
 test('real McpServer: a null profile field is reported absent, not a crash or a failed call', async () => {
   // `api/account` casts the Graph body. A `null` name used to reach `fence()`
   // and throw a TypeError (rendered as an `upstream` Instagram error); a `null`

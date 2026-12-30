@@ -24,6 +24,7 @@ import {
 import { TOKEN_EXPIRES_AT_SUFFIX, envVarFor } from '../core/config.js';
 import { InstagramError } from '../core/types.js';
 import { quoteUntrusted } from '../core/untrusted.js';
+import { profileCount } from './profile-count.js';
 
 const PACKAGE = 'account';
 
@@ -45,10 +46,6 @@ function fenceOptional(value: unknown): string | undefined {
 /** The value when it has the type the output schema declares, else `undefined`. */
 function stringOrAbsent(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
-}
-
-function numberOrAbsent(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
 }
 
 function booleanOrAbsent(value: unknown): boolean | undefined {
@@ -148,9 +145,9 @@ const getAccountTool = defineTool({
       biography: fenceOptional(profile.biography),
       website: fenceOptional(profile.website),
       profilePictureUrl: stringOrAbsent(profile.profilePictureUrl),
-      followersCount: numberOrAbsent(profile.followersCount),
-      followsCount: numberOrAbsent(profile.followsCount),
-      mediaCount: numberOrAbsent(profile.mediaCount),
+      followersCount: profileCount(profile.followersCount),
+      followsCount: profileCount(profile.followsCount),
+      mediaCount: profileCount(profile.mediaCount),
     };
     return json(structured, { pretty: ctx.settings.prettyJson });
   },

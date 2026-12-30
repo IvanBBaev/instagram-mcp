@@ -1269,8 +1269,8 @@ test('post_story names its source, and a resume describes the container it finis
   // the fresh arm, the observer suite reported `# tests 665`, `# pass 665`,
   // `# fail 0` and exit code 0, not one `not ok` line; spliced into the resume
   // arm instead, the same numbers, the same exit code, again not one `not ok`
-  // line. Both records are deterministic: a story preview takes no `caption`,
-  // and neither call passes an image URL that would add a `warnings` key.
+  // line. Both records are deterministic: neither call passes a `caption`, or an
+  // image URL that would add a `warnings` key.
   const fresh = await runPostStory({ videoUrl: 'https://cdn/s.mp4' }, makeCtx(req));
   const freshDetails = fresh.structuredContent?.details as Record<string, unknown> | undefined;
   assert.deepEqual(
@@ -1304,7 +1304,7 @@ test('post_story apply sends the image URL as image_url and never as video_url',
   await runPostStory({ imageUrl: 'https://cdn/s.jpg', apply: true }, makeCtx(image.req));
   // The whole body, not just the two fields this test set out to check: an
   // absent `video_url` is one way the container can be wrong, an ADDED field
-  // (a `cover_url` derived from the image, a caption stories never show) is
+  // (a `cover_url` derived from the image, a caption nobody passed) is
   // another, and only a whole pin sees both.
   const imageCreate = image.calls.find((c) => c.path === '/999/media')?.body ?? {};
   assert.deepEqual(
@@ -1326,6 +1326,39 @@ test('post_story apply sends the image URL as image_url and never as video_url',
     { media_type: 'STORIES', video_url: 'https://cdn/s.mp4' },
     'a video story sends exactly media_type + video_url — no image_url, nothing extra',
   );
+});
+
+test('post_story previews its caption and sends it unchanged (CC-PUB-79)', async () => {
+  const caption = 'Doors open at 9 #sale @shop';
+  const preview = await runPostStory(
+    { imageUrl: 'https://cdn/s.jpg', caption },
+    makeCtx(fakeReq(() => ({ id: 'x' })).req),
+  );
+  assert.deepEqual(preview.structuredContent?.details, {
+    media_kind: 'story',
+    source: 'image',
+    media_hosts: ['cdn'],
+    caption: { excerpt: caption, characters: 27, hashtags: 1, mentions: 1 },
+  });
+
+  // An empty caption is a caption: it is shown to the approver and sent.
+  for (const [text, media] of [
+    [caption, { imageUrl: 'https://cdn/s.jpg' }],
+    [caption, { videoUrl: 'https://cdn/s.mp4' }],
+    ['', { imageUrl: 'https://cdn/s.jpg' }],
+  ] as const) {
+    const { req, calls } = fakeReq((opts) =>
+      opts.path === '/999/media_publish' ? { id: 'M1' } : { id: 'S1', status_code: 'FINISHED' },
+    );
+    const res = await runPostStory({ ...media, caption: text, apply: true }, makeCtx(req));
+    assert.equal(res.structuredContent?.status, 'published');
+    assert.equal(calls.find((c) => c.path === '/999/media')?.body?.caption, text);
+  }
+  const empty = await runPostStory(
+    { imageUrl: 'https://cdn/s.jpg', caption: '' },
+    makeCtx(fakeReq(() => ({ id: 'x' })).req),
+  );
+  assert.ok('caption' in (empty.structuredContent?.details as object));
 });
 
 test('post_story refuses a plaintext image URL before creating anything', async () => {
@@ -3210,8 +3243,8 @@ test('every publishing tool warns about text and URLs its preview cannot show as
     ],
     [
       'post_story',
-      (apply, ctx) => runPostStory({ imageUrl: withLogin, apply }, ctx),
-      [login('imageUrl')],
+      (apply, ctx) => runPostStory({ imageUrl: withLogin, caption, apply }, ctx),
+      [...captionWarnings, login('imageUrl')],
     ],
     [
       'post_story (video)',
@@ -3296,6 +3329,7 @@ test('a caption over 5 hashtags warns on every captioned publishing tool (CC-PUB
       (caption, apply, ctx) => runPostImage({ imageUrls: [imageUrl], caption, apply }, ctx),
     ],
     ['post_reel', (caption, apply, ctx) => runPostReel({ videoUrl, caption, apply }, ctx)],
+    ['post_story', (caption, apply, ctx) => runPostStory({ imageUrl, caption, apply }, ctx)],
   ];
 
   for (const [where, run] of cases) {
@@ -4957,6 +4991,11 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
           pattern: '^ *[Hh][Tt][Tt][Pp][Ss]:\\/\\/',
           description:
             'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
+        },
+        caption: {
+          type: 'string',
+          description:
+            'Caption text Instagram shows on the story (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — counted as a client-side guard). More than 5 hashtags draws a warning. To mention a user with a tappable tag, use userTags.',
         },
         userTags: {
           type: 'array',

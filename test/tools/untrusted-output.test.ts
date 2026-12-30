@@ -386,6 +386,7 @@ test('the preview excerpt is the only derived caller text, and it is flat and bo
     'instagram_create_comment',
     'instagram_post_image',
     'instagram_post_reel',
+    'instagram_post_story',
     'instagram_reply_to_comment',
   ]);
 });

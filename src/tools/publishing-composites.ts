@@ -484,6 +484,13 @@ const postStoryInput = {
       'Public HTTPS video for a video story. Provide exactly one of imageUrl or videoUrl. Meta takes ' +
         'a story video of 3 to 60 seconds and at most 100 MB; post a longer video as a reel.',
     ),
+  // The shared field with a story's own text: Meta's hashtag limit is stated for
+  // posts and reels, and what a story shows of a caption is Instagram's choice.
+  caption: captionField.describe(
+    'Caption text Instagram shows on the story (≤ 2200 characters, ≤ 30 hashtags, ≤ 20 @mentions — ' +
+      'counted as a client-side guard). More than 5 hashtags draws a warning. To mention a user with ' +
+      'a tappable tag, use userTags.',
+  ),
   userTags: boundedArray(userTagSchema, 0, MAX_USER_TAGS)
     .optional()
     .describe(
@@ -528,13 +535,24 @@ export async function runPostStory(
       if (imageWarning !== undefined) warnings.push(imageWarning);
     }
     if (args.videoUrl !== undefined) assertHttpsUrl(args.videoUrl, 'videoUrl');
-    warnings.push(...urlWarnings({ imageUrl: args.imageUrl, videoUrl: args.videoUrl }));
+    let caption: Record<string, unknown> | undefined;
+    if (args.caption !== undefined) {
+      const stats = assertCaptionWithinLimits(args.caption);
+      caption = captionSummary(args.caption, stats);
+      const hashtagWarning = hashtagCountWarning(stats);
+      if (hashtagWarning !== undefined) warnings.push(hashtagWarning);
+    }
+    warnings.push(
+      ...textWarnings(ctx, { caption: args.caption }),
+      ...urlWarnings({ imageUrl: args.imageUrl, videoUrl: args.videoUrl }),
+    );
 
     const details: Record<string, unknown> = {
       media_kind: 'story',
       source: args.imageUrl !== undefined ? 'image' : 'video',
       media_hosts: mediaHosts([args.imageUrl, args.videoUrl]),
     };
+    if (caption !== undefined) details.caption = caption;
     if (args.isAiGenerated !== undefined) details.ai_generated = args.isAiGenerated;
     if (args.userTags !== undefined) details.tagged_users = taggedUsers(args.userTags);
     return { details, warnings, summary: 'Create a story container and publish it' };
@@ -546,6 +564,7 @@ export async function runPostStory(
       mediaType: 'STORIES',
       imageUrl: args.imageUrl,
       videoUrl: args.videoUrl,
+      caption: args.caption,
       userTags: args.userTags,
       isAiGenerated: args.isAiGenerated,
     });

@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `instagram_post_story` and `instagram_post_reel` take `userTags`: at most 20
   plain handles, listed as `tagged_users` in the preview (CC-PUB-74). A story
   tag takes optional `x` / `y`; a reel tag has none, and one is refused.
+- `instagram_post_story` takes `caption`, which Instagram shows on the story
+  since 2026-10-20 (CC-PUB-79). It has the limits, preview and warnings of the
+  other captions.
 - `instagram_post_image`, `instagram_post_reel` and
   `instagram_create_media_container` take `collaborators`: 1–3 plain handles to
   add as collaborators on a feed image, a carousel album or a reel. Instagram

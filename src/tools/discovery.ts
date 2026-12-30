@@ -607,6 +607,7 @@ const getHashtagMediaTool = defineTool({
     "instagram_list_recently_searched_hashtags is Meta's own record. " +
     'recent_media holds only media published in the last 24 hours and is not always in chronological order. ' +
     'Neither edge returns promoted, boosted or ad media. ' +
+    'From 2027-02-16 Meta changes top_media: at most 200 results per hashtag, a new ranking refreshed hourly, and reels included. ' +
     'media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts. ' +
     'Results are capped at the server item cap ' +
     '(IG_MAX_ITEMS) with paging.truncated=true when the page exceeded the cap. ' +

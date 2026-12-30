@@ -186,6 +186,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `instagram_get_hashtag_media` description announces Meta's change of
+  2027-02-16: `top_media` then returns at most 200 results in a new order, with
+  reels (CC-DATA-159).
 - Carousels accept up to 20 items, up from 10 (CC-PUB-6). Meta's IG User
   `/media` reference and content-publishing guide both document 20 (re-read
   2026-11-20). `instagram_create_media_container` takes 2–20 `children`, and

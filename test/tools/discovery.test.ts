@@ -995,6 +995,12 @@ test('get_hashtag_media describes the cap, the withheld cursor, and the fencing'
     'recent_media holds only media published in the last 24 hours and is not always in chronological order.',
   );
   assertMentions(d, 'Neither edge returns promoted, boosted or ad media.');
+  // An announced change: without it a model reads a listing that ends at 200, or
+  // a new order, as a fault (CC-DATA-159).
+  assertMentions(
+    d,
+    'From 2027-02-16 Meta changes top_media: at most 200 results per hashtag, a new ranking refreshed hourly, and reels included.',
+  );
   assertMentions(
     d,
     'media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts.',
@@ -1737,7 +1743,7 @@ const PUBLISHED_CONTRACT: Record<string, unknown> = {
       'its id already in hand, so it spends a slot of the same 30-unique-hashtags per rolling ' +
       '7 days budget instagram_search_hashtag does; the advisory counter instagram_search_hashtag ' +
       "returns does not count these reads, and instagram_list_recently_searched_hashtags is Meta's " +
-      'own record. recent_media holds only media published in the last 24 hours and is not always in chronological order. Neither edge returns promoted, boosted or ad media. media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
+      'own record. recent_media holds only media published in the last 24 hours and is not always in chronological order. Neither edge returns promoted, boosted or ad media. From 2027-02-16 Meta changes top_media: at most 200 results per hashtag, a new ranking refreshed hourly, and reels included. media_url is absent on an album, on video with copyrighted or licensed audio and on a reel whose owner turned off downloads, and like_count is absent when the owner hides like counts. Results are capped at the server item cap (IG_MAX_ITEMS) with ' +
       'paging.truncated=true when the page exceeded the cap. To read the next page, pass the ' +
       'returned paging.after value back as `after`; it is omitted when the cap cut the page ' +
       'mid-way (paging.truncated=true), because no cursor can resume from there (lower `limit` ' +

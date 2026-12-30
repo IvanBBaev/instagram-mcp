@@ -108,7 +108,7 @@ Verdicts and effort classes as in v2-analysis §4. XL means a separate project.
 | `connected_threads_user`, `live_media`, `upcoming_events` | B | S | DEFER | Low operator value. `upcoming_events` reference did not render `[verify]`. |
 | Creator Marketplace discovery | B | M | DEFER | Brand-side, off-mission for an operator tool. |
 | Threads cross-posting | separate API | L | NO-GO here | Different host, product and permissions. Threads is a gap against competitors, but it belongs in a sibling `threads-mcp`, not this package. |
-| Partnership ads, product tagging, boosting | B | M–L | NO-GO | Ads and commerce territory. Meta is sunsetting checkout. Real ad spend does not fit the D3 safety model. |
+| Partnership ads, product tagging, boosting | B | M–L | NO-GO | Ads and commerce territory. Only checkout on Instagram was sunset, not product tagging, which since 2026-12-16 also accepts a `product_url` instead of a catalog product (corrected 2026-12-30; verdict not reviewed since). Real ad spend does not fit the D3 safety model. |
 | Native scheduling | — | — | NO-GO | Graph still has none (see §4.3 for the local emulation). |
 
 ### 4.2 Protocol features (MCP)
@@ -132,7 +132,7 @@ Verdicts and effort classes as in v2-analysis §4. XL means a separate project.
 | Multi-account fan-out (one report across profiles, per-profile deny lists or write gates) | S–M | GO | Multi-account already ships. This is an extension. Keep "multi-account" (one operator, many accounts) and "multi-tenant" (many operators) as separate terms. |
 | M6 Messaging, pull-only reads | M | COND | Only if messaging probe 1 answers NO (sends work without a webhook subscription) and messaging.md §7 conditions 2–6 hold. Rewrites the security.md §5 claim that no third-party data transits the server. Sends need a separate review (another L). |
 | Scheduling as a local queue plus an `instagram-mcp-ai publish-due` command run by the OS scheduler (launchd, cron, systemd timer) | M | COND | No daemon, no new secret, loopback intact. Needs an owner decision that confirmation at enqueue time counts as the D3 human confirmation, with a TTL and a re-check of `IG_ALLOW_DESTRUCTIVE` at fire time. The journal becomes the durable queue. A daemon variant stays NO-GO. |
-| Webhook receiver | L | NO-GO here | Needs a public inbound endpoint. security.md §3 refuses non-loopback binds outright. Belongs to the hosted product. |
+| Webhook receiver | L | NO-GO here | Needs a public inbound endpoint. security.md §3 refuses non-loopback binds outright. Meta also requires a published or Live app to receive notifications, and Advanced Access for `comments` and `live_comments` (added 2026-12-30). Belongs to the hosted product. |
 | Hosted multi-tenant remote server | XL | DEFER as a version item | A separate product decision and repo (§7). Meta has no DCR, CIMD or RFC 8414 metadata `[verify]`, so a remote server needs its own OAuth proxy in front of Meta, plus Advanced Access App Review and Business Verification. |
 
 ### 4.4 Distribution
@@ -275,8 +275,8 @@ run in parallel, is [v3-workplan.md](v3-workplan.md).
 - **Fixed 2026-12-30.** [architecture.md](architecture.md) §8 said a bearer token
   allows a non-loopback bind. It now matches [security.md](security.md) §3 and
   `src/core/settings.ts`, which refuse every non-loopback bind, token or not.
-- **Open.** v2-analysis §6 does not mark the `registerTool` raw-shape item
-  done, but `bd2a00e` moved every call onto the typed overload.
+- **Fixed 2026-12-30.** v2-analysis §6 did not mark the `registerTool` raw-shape
+  item done, although `bd2a00e` had moved every call onto the typed overload.
 - **Open, `[verify]`.** Meta's publishing guide shows a 50-posts-per-24-hours
   limit in one place and 100 elsewhere.
 

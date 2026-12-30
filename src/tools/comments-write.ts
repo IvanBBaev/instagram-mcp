@@ -6,14 +6,16 @@
  * `IG_ALLOW_DESTRUCTIVE`. `tools/comments.ts` joins these with the read tools
  * into the package's aggregate `commentsTools`.
  *
- * Import boundary: `api/*`, `mcp/*`, `core/types` and `core/untrusted` only;
+ * Import boundary: `api/*`, `mcp/*`, `core/types` and `core/untrusted` only
+ * (`payload-warnings.ts` beside it reads the redactor);
  * never `core/http`. InstagramError from the api layer is left to propagate —
  * the registry maps and renders it.
  */
 import { z } from 'zod';
 import { graphObjectId } from './ids.js';
+import { textWarnings } from './payload-warnings.js';
 import { acknowledgedId, assertNoErrorEnvelope } from './ack.js';
-import { defineTool, type ToolSpec } from '../mcp/define.js';
+import { defineTool, type ToolContext, type ToolSpec } from '../mcp/define.js';
 import { json } from '../mcp/result.js';
 import { withWriteGate } from '../mcp/write-mode.js';
 import { InstagramError } from '../core/types.js';
@@ -102,6 +104,15 @@ function messageSummary(message: string): { excerpt: string; characters: number 
   return { excerpt: previewExcerpt(message), characters: [...message].length };
 }
 
+/**
+ * What the excerpt of `message` leaves out (CC-PUB-78), ready to spread into the
+ * preview details and the applied result: no key when there is nothing to say.
+ */
+function messageWarnings(ctx: ToolContext, message: string): { warnings?: string[] } {
+  const warnings = textWarnings(ctx, { message });
+  return warnings.length > 0 ? { warnings } : {};
+}
+
 /** The `apply` flag every write tool declares (the registry does not inject it). */
 const applyField = z
   .boolean()
@@ -165,7 +176,11 @@ const replyToCommentTool = defineTool({
       {
         action: 'reply_to_comment',
         summary: `Reply to comment ${args.commentId}`,
-        details: { commentId: args.commentId, message: messageSummary(args.message) },
+        details: {
+          commentId: args.commentId,
+          message: messageSummary(args.message),
+          ...messageWarnings(ctx, args.message),
+        },
       },
       args,
       ctx,
@@ -177,7 +192,11 @@ const replyToCommentTool = defineTool({
         const replyId = acknowledgedId(r, 'reply', COMMENT_ID_MISSING);
         return {
           result: json(
-            { replyId, parentCommentId: args.commentId },
+            {
+              replyId,
+              parentCommentId: args.commentId,
+              ...messageWarnings(ctx, args.message),
+            },
             { pretty: ctx.settings.prettyJson },
           ),
           targetId: replyId,
@@ -207,7 +226,11 @@ const createCommentTool = defineTool({
       {
         action: 'create_comment',
         summary: `Comment on media ${args.mediaId}`,
-        details: { mediaId: args.mediaId, message: messageSummary(args.message) },
+        details: {
+          mediaId: args.mediaId,
+          message: messageSummary(args.message),
+          ...messageWarnings(ctx, args.message),
+        },
       },
       args,
       ctx,
@@ -215,7 +238,10 @@ const createCommentTool = defineTool({
         const r = await createComment(ctx.req, { mediaId: args.mediaId, message: args.message });
         const commentId = acknowledgedId(r, 'comment', COMMENT_ID_MISSING);
         return {
-          result: json({ commentId, mediaId: args.mediaId }, { pretty: ctx.settings.prettyJson }),
+          result: json(
+            { commentId, mediaId: args.mediaId, ...messageWarnings(ctx, args.message) },
+            { pretty: ctx.settings.prettyJson },
+          ),
           targetId: commentId,
         };
       },

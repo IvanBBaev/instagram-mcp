@@ -1354,6 +1354,30 @@ test('create_comment previews the media it will post to, under its own action', 
   assert.equal(calls.length, 0);
 });
 
+test('a comment write warns about text its excerpt cannot show as sent (CC-PUB-78)', async () => {
+  const message = `hi\u200B EAA${'x'.repeat(30)}`;
+  const expected = [
+    'message contains 1 invisible or text-direction character(s) (U+200B) ' +
+      'that the preview does not show; they are sent to Instagram as written.',
+    'message contains what looks like an access token or another secret. It is masked here, ' +
+      'but it is sent to Instagram as written: remove it unless it is meant to be public.',
+  ];
+  for (const [name, target] of [
+    ['instagram_reply_to_comment', { commentId: 'C9' }],
+    ['instagram_create_comment', { mediaId: 'M1' }],
+  ] as const) {
+    const { req, calls } = fakeReq(() => ({ id: 'X' }));
+    const preview = await tool(name).handler({ ...target, message }, makeCtx(req));
+    const details = preview.structuredContent?.details as Record<string, unknown>;
+    assert.deepEqual(details.warnings, expected, name);
+    assert.equal(calls.length, 0);
+
+    const applied = await tool(name).handler({ ...target, message, apply: true }, makeCtx(req));
+    assert.deepEqual(applied.structuredContent?.warnings, expected, name);
+    assert.ok(JSON.stringify(calls).includes(JSON.stringify(message)), `${name} changed the text`);
+  }
+});
+
 test('a comment write shows the approver the text it will post, flattened and bounded', async () => {
   // Until 2026-10-22 both comment writes previewed ids only, so the human
   // approving a PUBLIC reply or comment approved text they never saw. The
@@ -1370,13 +1394,26 @@ test('a comment write shows the approver the text it will post, flattened and bo
     makeCtx(req),
   );
   const expected = { excerpt: `Thanks a lot ${'😀'.repeat(187)}…`, characters: 269 };
-  assert.deepEqual(reply.structuredContent?.details, { commentId: 'C9', message: expected });
+  // The dropped U+202E is still posted, so the preview says so (CC-PUB-78).
+  const warnings = [
+    'message contains 1 invisible or text-direction character(s) (U+202E) that the preview ' +
+      'does not show; they are sent to Instagram as written.',
+  ];
+  assert.deepEqual(reply.structuredContent?.details, {
+    commentId: 'C9',
+    message: expected,
+    warnings,
+  });
 
   const comment = await tool('instagram_create_comment').handler(
     { mediaId: 'M9', message: long },
     makeCtx(req),
   );
-  assert.deepEqual(comment.structuredContent?.details, { mediaId: 'M9', message: expected });
+  assert.deepEqual(comment.structuredContent?.details, {
+    mediaId: 'M9',
+    message: expected,
+    warnings,
+  });
   assert.equal(calls.length, 0, 'a preview stays a preview');
 
   // The same details reach the elicitation prompt, inside its fence.

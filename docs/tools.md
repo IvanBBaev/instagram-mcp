@@ -82,6 +82,14 @@ while Meta's API reference still says 30. A caption with 6–30 hashtags is ther
 refused: the container tool, `post_image` and `post_reel` add a warning to the preview
 and to the applied result (CC-PUB-77).
 
+**What a preview cannot show.** Text and URLs are sent to Instagram as written, but a
+preview flattens, masks or shortens them. A warning names the argument when they differ
+(CC-PUB-78): invisible or text-direction characters (zero-width, bidi override), text
+that looks like an access token or another secret, and a user name or password inside a
+media URL. The container tool, the three composites and both comment writes
+(`reply_to_comment`, `create_comment`) carry it in the preview and in the applied result.
+Emoji sequences, and joiners in scripts that need them, are shown and draw no warning.
+
 **Format hints and the composite preview.** A still-image field (feed image, story
 image, reel cover) whose URL's last path segment ends in a clearly non-JPEG image
 extension draws the "suggests a non-JPEG image" warning; one ending in a video

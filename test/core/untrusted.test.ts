@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   escapeControls,
   escapeInvisible,
+  hiddenCharacters,
   PREVIEW_EXCERPT_MAX,
   previewExcerpt,
   quoteUntrusted,
@@ -272,9 +273,42 @@ test('escapeControls leaves printable text, non-ASCII and format characters alon
   assert.equal(escapeControls(''), '');
 });
 
+/** A family, a profession with a skin tone, a heart on fire, the Scottish flag, Persian, Hindi. */
+const KEPT_SEQUENCES = [
+  '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}',
+  '\u{1F469}\u{1F3FD}\u200D\u{1F52C}',
+  '\u2764\uFE0F\u200D\u{1F525}',
+  '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',
+  '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645',
+  '\u0915\u094D\u200D\u0937',
+];
+
 test('previewExcerpt flattens control and format characters, collapses runs and trims', () => {
   // U+202E is \p{C} but not \s: only the control-character pass removes it.
   assert.equal(previewExcerpt('  Sun\u202Eset\n\n   on  the\tpier  '), 'Sun set on the pier');
+});
+
+test('previewExcerpt keeps the invisible characters an emoji or a word needs (CC-PUB-78)', () => {
+  for (const text of KEPT_SEQUENCES) {
+    assert.equal(previewExcerpt(`a ${text} b`), `a ${text} b`);
+    assert.deepEqual(hiddenCharacters(`a ${text}\tb\r\n`), { count: 0, codePoints: [] });
+  }
+});
+
+test('hiddenCharacters counts what the excerpt blanks and names each code point once (CC-PUB-78)', () => {
+  assert.deepEqual(hiddenCharacters('a\u202Eb\u200Bc\u202Ed\u2028\u0007\uD800'), {
+    count: 6,
+    codePoints: ['U+202E', 'U+200B', 'U+2028', 'U+0007', 'U+D800'],
+  });
+  // A joiner between Latin letters, at an edge, or after an emoji with nothing to join.
+  for (const text of ['pay\u200Dpal', '\u200Cab', 'ab\u200D', '\u{1F600}\u200D x']) {
+    assert.equal(hiddenCharacters(text).count, 1, JSON.stringify(text));
+    assert.ok(!/\u200C|\u200D/.test(previewExcerpt(text)), JSON.stringify(text));
+  }
+  // Tag characters smuggle text unless they spell a flag.
+  const tags = '\u{E0068}\u{E0069}\u{E007F}';
+  assert.equal(hiddenCharacters(`\u{1F600}${tags}`).count, 3);
+  assert.equal(hiddenCharacters(`\u{1F3F4}${tags}`).count, 3);
 });
 
 test('previewExcerpt cuts after PREVIEW_EXCERPT_MAX code points, and only then', () => {

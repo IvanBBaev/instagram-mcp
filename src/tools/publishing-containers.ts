@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { graphObjectId } from './ids.js';
 import { acknowledgedId } from './ack.js';
 import { boundedArray } from './arrays.js';
+import { textWarnings, urlWarnings } from './payload-warnings.js';
 import { partialPublishFields, publishIdMissing } from './publish-flow.js';
 import {
   applyField,
@@ -279,6 +280,11 @@ const createMediaContainerTool = defineTool({
       const w = imageUrlFormatWarning(url);
       if (w !== undefined) warnings.push(w);
     }
+    const { caption, altText, audioName, imageUrl, videoUrl, coverUrl } = args;
+    warnings.push(
+      ...textWarnings(ctx, { caption, altText, audioName }),
+      ...urlWarnings({ imageUrl, videoUrl, coverUrl }),
+    );
 
     const details: Record<string, unknown> = {
       media_type: args.mediaType ?? '(feed image — no media_type)',

@@ -3135,6 +3135,123 @@ test('a clean .jpg is hinted nowhere — the warnings key stays absent on every 
   }
 });
 
+test('every publishing tool warns about text and URLs its preview cannot show as sent (CC-PUB-78)', async () => {
+  const responder = (opts: IgRequestOptions): unknown => {
+    if (opts.path === '/999/media_publish') return { id: 'M1' };
+    return { id: 'C1', status_code: 'FINISHED' };
+  };
+  // Shaped like a token, made of one repeated letter.
+  const token = `EAA${'x'.repeat(30)}`;
+  const hidden = (field: string, which: string, count = 1): string =>
+    `${field} contains ${count} invisible or text-direction character(s) (${which}) ` +
+    'that the preview does not show; they are sent to Instagram as written.';
+  const secret = (field: string): string =>
+    `${field} contains what looks like an access token or another secret. It is masked here, ` +
+    'but it is sent to Instagram as written: remove it unless it is meant to be public.';
+  const login = (field: string): string =>
+    `${field} contains a user name or password, which the preview does not show; ` +
+    'the URL is sent to Instagram as written.';
+  const caption = `Sun\u202Eset ${token}`;
+  const captionWarnings = [hidden('caption', 'U+202E'), secret('caption')];
+  const plain = 'https://cdn.example/a.jpg';
+  const withLogin = 'https://user:placeholder@cdn.example/a.jpg';
+  const userOnly = 'https://user@cdn.example/a.jpg';
+  const passwordOnly = 'https://:placeholder@cdn.example/v.mp4';
+  const create = tool('instagram_create_media_container');
+
+  type Run = (apply: boolean, ctx: ToolContext) => Promise<ToolResult>;
+  const cases: Array<[string, Run, string[]]> = [
+    [
+      'post_image',
+      (apply, ctx) =>
+        runPostImage(
+          {
+            imageUrls: [plain, withLogin],
+            altTexts: ['A \u{1F468}\u200D\u{1F469}\u200D\u{1F467} on a pier', 'b\u200B\u200B'],
+            caption,
+            apply,
+          },
+          ctx,
+        ),
+      [...captionWarnings, hidden('altTexts[1]', 'U+200B', 2), login('imageUrls[1]')],
+    ],
+    [
+      'post_reel',
+      (apply, ctx) =>
+        runPostReel(
+          { videoUrl: passwordOnly, coverUrl: userOnly, audioName: 'x\u2066', caption, apply },
+          ctx,
+        ),
+      [...captionWarnings, hidden('audioName', 'U+2066'), login('videoUrl'), login('coverUrl')],
+    ],
+    [
+      'post_story',
+      (apply, ctx) => runPostStory({ imageUrl: withLogin, apply }, ctx),
+      [login('imageUrl')],
+    ],
+    [
+      'post_story (video)',
+      (apply, ctx) => runPostStory({ videoUrl: passwordOnly, apply }, ctx),
+      [login('videoUrl')],
+    ],
+    [
+      'create_media_container',
+      async (apply, ctx) =>
+        create.handler({ imageUrl: withLogin, altText: token, caption, apply }, ctx),
+      [...captionWarnings, secret('altText'), login('imageUrl')],
+    ],
+    [
+      'create_media_container (reel)',
+      async (apply, ctx) =>
+        create.handler(
+          {
+            mediaType: 'REELS',
+            videoUrl: passwordOnly,
+            coverUrl: userOnly,
+            audioName: 'a\u200B\u200E\u200F\u2060\u2066\u2069',
+            apply,
+          },
+          ctx,
+        ),
+      [
+        hidden('audioName', 'U+200B, U+200E, U+200F, U+2060, U+2066, …', 6),
+        login('videoUrl'),
+        login('coverUrl'),
+      ],
+    ],
+  ];
+
+  for (const [where, run, expected] of cases) {
+    const preview = await run(false, makeCtx(fakeReq(responder).req));
+    assert.deepEqual(previewWarnings(preview), expected, `${where} preview`);
+    const { req, calls } = fakeReq(responder);
+    const applied = await run(true, makeCtx(req));
+    assert.deepEqual(applied.structuredContent?.warnings, expected, `${where} applied`);
+    // Warned about, never altered.
+    const bodies = JSON.stringify(calls.map((c) => c.body));
+    if (expected.includes(captionWarnings[0]!)) {
+      assert.ok(bodies.includes(JSON.stringify(caption)), `${where} changed the caption`);
+    }
+  }
+});
+
+test('a secret only the injected registry knows is reported without being quoted (CC-PUB-78)', async () => {
+  const known = 'placeholder-known-value';
+  const ctx: ToolContext = {
+    ...makeCtx(fakeReq(() => ({ id: 'C1' })).req),
+    secrets: {
+      register() {},
+      redactor: () => (value) => String(value).replaceAll(known, '[REDACTED]'),
+    },
+  };
+  const imageUrls = ['https://cdn.example/a.jpg'];
+  const preview = await runPostImage({ imageUrls, caption: `see ${known}` }, ctx);
+  const warnings = previewWarnings(preview);
+  assert.equal(warnings?.length, 1);
+  assert.match(warnings?.[0] ?? '', /^caption contains what looks like an access token/);
+  assert.ok(!warnings?.[0]?.includes(known));
+});
+
 test('a caption over 5 hashtags warns on every captioned publishing tool (CC-PUB-77)', async () => {
   const tags = (n: number): string => Array.from({ length: n }, (_, i) => `#t${i}`).join(' ');
   const responder = (opts: IgRequestOptions): unknown => {

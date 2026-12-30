@@ -274,6 +274,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Publishing and comment previews now warn when they differ from what is sent:
+  invisible or text-direction characters, text that looks like an access token,
+  and a user name or password in a media URL. The applied result repeats the
+  warning. Emoji built from several characters are no longer broken up in the
+  preview (CC-PUB-78).
 - A caption with more than 5 hashtags now draws a warning in the preview and the
   result. Instagram has allowed up to 5 per post since December 2025; the server
   mentioned only the 30 in Meta's API reference, which is still where it

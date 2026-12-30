@@ -243,9 +243,59 @@ export function escapeControls(text: string): string {
 export const PREVIEW_EXCERPT_MAX = 200;
 
 /**
+ * Invisible characters that belong to the visible text around them, so a preview
+ * keeps them and does not report them (CC-PUB-78): the joiners inside an emoji
+ * sequence (a family, a profession), the tag characters of a subdivision flag
+ * (England, Scotland, Wales) and a joiner between two letters of a script
+ * that needs it (Persian, the Indic scripts). A joiner anywhere else is not
+ * covered: between two Latin letters it draws nothing and hides a difference.
+ */
+const VISIBLE_SEQUENCE = [
+  String.raw`\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?` +
+    String.raw`(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+`,
+  String.raw`\u{1F3F4}[\u{E0061}-\u{E007A}]{4,5}\u{E007F}`,
+  String.raw`(?<=(?![\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])[\p{L}\p{M}])` +
+    String.raw`[\u200C\u200D](?=[\p{L}\p{M}])`,
+].join('|');
+
+/** A kept sequence (captured), or one character {@link previewExcerpt} blanks. */
+const KEPT_OR_CONTROL = new RegExp(`(${VISIBLE_SEQUENCE})|\\p{C}`, 'gu');
+
+/** A kept sequence (captured), or one hidden character; a tab or line break is neither. */
+const KEPT_OR_HIDDEN = new RegExp(
+  `(${VISIBLE_SEQUENCE})|(?![\\t\\n\\r])[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}]`,
+  'gu',
+);
+
+/** The hidden characters of a text: how many, and which code points, in order of appearance. */
+export interface HiddenCharacters {
+  readonly count: number;
+  /** Distinct code points as `U+202E`. */
+  readonly codePoints: readonly string[];
+}
+
+/**
+ * The control, format (zero-width, bidi override, tag) and separator characters
+ * of `text` that {@link previewExcerpt} leaves out although they are published
+ * (CC-PUB-78). Tabs, line breaks and {@link VISIBLE_SEQUENCE} are not counted.
+ */
+export function hiddenCharacters(text: string): HiddenCharacters {
+  let count = 0;
+  const codePoints = new Set<string>();
+  for (const match of text.matchAll(KEPT_OR_HIDDEN)) {
+    if (match[1] !== undefined) continue;
+    count += 1;
+    const hex = match[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0');
+    codePoints.add(`U+${hex}`);
+  }
+  return { count, codePoints: [...codePoints] };
+}
+
+/**
  * Text the caller is about to make public, as a write preview shows it: control
  * and format characters (a newline, a bidi override that could reorder what the
- * approver reads) become spaces, whitespace runs collapse, and anything past
+ * approver reads) become spaces, except inside an emoji or a word that needs
+ * them ({@link VISIBLE_SEQUENCE}), whitespace runs collapse, and anything past
  * {@link PREVIEW_EXCERPT_MAX} code points is cut with a trailing `…`. Counted in
  * code points, like Instagram's own text limits, so an emoji is never split
  * into a lone surrogate.
@@ -255,7 +305,10 @@ export const PREVIEW_EXCERPT_MAX = 200;
  * approving a public caption and a public comment reads the same rendering.
  */
 export function previewExcerpt(text: string): string {
-  const flat = text.replace(/\p{C}/gu, ' ').replace(/\s+/g, ' ').trim();
+  const flat = text
+    .replace(KEPT_OR_CONTROL, (_, kept?: string) => kept ?? ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const points = [...flat];
   return points.length > PREVIEW_EXCERPT_MAX
     ? `${points.slice(0, PREVIEW_EXCERPT_MAX).join('')}…`

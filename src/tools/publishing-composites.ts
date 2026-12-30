@@ -17,6 +17,7 @@
 import { z } from 'zod';
 import { acknowledgedId } from './ack.js';
 import { boundedArray } from './arrays.js';
+import { indexed, textWarnings, urlWarnings } from './payload-warnings.js';
 import { runComposite, type FreshPost } from './publish-flow.js';
 import {
   applyField,
@@ -211,6 +212,10 @@ export async function runPostImage(
           `only, so the ${args.userTags.length} tag(s) passed are NOT applied to this album.`,
       );
     }
+    warnings.push(
+      ...textWarnings(ctx, { caption: args.caption, ...indexed('altTexts', args.altTexts) }),
+      ...urlWarnings(indexed('imageUrls', imageUrls)),
+    );
 
     const details: Record<string, unknown> = {
       media_kind: imageUrls.length >= CAROUSEL_MIN ? 'carousel' : 'image',
@@ -374,6 +379,10 @@ export async function runPostReel(
       const hashtagWarning = hashtagCountWarning(stats);
       if (hashtagWarning !== undefined) warnings.push(hashtagWarning);
     }
+    warnings.push(
+      ...textWarnings(ctx, { caption: args.caption, audioName: args.audioName }),
+      ...urlWarnings({ videoUrl: args.videoUrl, coverUrl: args.coverUrl }),
+    );
 
     // Equivalent-mutant note: `?? undefined` is a no-op — `shareToFeed` is
     // `boolean | undefined`, so both spellings write the same key with the
@@ -519,6 +528,7 @@ export async function runPostStory(
       if (imageWarning !== undefined) warnings.push(imageWarning);
     }
     if (args.videoUrl !== undefined) assertHttpsUrl(args.videoUrl, 'videoUrl');
+    warnings.push(...urlWarnings({ imageUrl: args.imageUrl, videoUrl: args.videoUrl }));
 
     const details: Record<string, unknown> = {
       media_kind: 'story',

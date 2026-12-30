@@ -37,7 +37,8 @@ src/
   tools/          # Layer 3: tool specs as data — one file per package (comments.ts
                   #          aggregates comments-read.ts and comments-write.ts),
                   #          plus ids.ts (the shared object-id charset rule), arrays.ts
-                  #          (item-count bounds checked only on a real array) and
+                  #          (item-count bounds checked only on a real array),
+                  #          payload-warnings.ts (what a write preview cannot show) and
                   #          publish-flow.ts (the create → poll → publish flow the
                   #          three composite post tools share)
 ```

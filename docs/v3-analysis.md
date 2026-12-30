@@ -73,7 +73,10 @@ announced for 2027–2028.
 
 - **Unified Login (Path C).** See §1. "Existing integrations" wording for
   Paths A and B suggests a sunset may come. Watch the changelog and the
-  migration guide (not readable on 2026-10-28, `[verify]`).
+  [migration guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide).
+  Read on 2026-12-30, the guide says newly created apps cannot set up Path A,
+  existing integrations continue to work with "no end date yet", and new
+  features ship only on Unified Login. It says nothing about new apps on Path B.
 - **MCP spec direction** (roadmap updated 2026-08-22, no date for the next
   revision): Tasks moving into core, server-initiated events, a single HTTP
   binding also spoken over stdio, a redesign of the `tools/call` result shape

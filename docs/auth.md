@@ -24,6 +24,12 @@ in `src/core/config.ts`).
 
 - User logs in **with their Instagram account** ("Business Login for Instagram").
   **No Facebook Page, no Facebook account link required.**
+- **Existing apps only.** Meta's
+  [migration guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide)
+  says "Newly created apps can't set up the Instagram API with Instagram Login."
+  Existing integrations continue to work, with no end date yet *[verified
+  2026-12-30]*. A new app uses Path B; the Instagram API with Unified Login,
+  which Meta recommends for new integrations, is not supported here yet.
 - API host: **`graph.instagram.com`**.
 - Token subject: the Instagram professional account itself; the account ID used in
   paths is the IG-scoped user ID returned at login / via `GET /me`.
@@ -95,14 +101,15 @@ in `src/core/config.ts`).
 
 | Situation | Recommended path |
 |---|---|
-| No Facebook presence, just an IG professional account | **A (ig-login)** — simplest setup |
+| A Meta app created now | **B (fb-login)** — new apps cannot set up Path A |
+| No Facebook presence, and an app that already has Instagram Login | **A (ig-login)** — simplest setup |
 | Existing Business Manager / facebook-mcp user | **B (fb-login)** — never-expiring system-user token, one app for both servers |
 | Needs hashtag search / business discovery / product tags | **B** (confirmed Path-B-only *[verified 2026-07-21]*) |
 
 ## 2. App setup (one-time; the step-by-step walkthrough is [setup-guide.md](setup-guide.md))
 
 1. developers.facebook.com → Create app → **Business type** (type is permanent).
-2. Add the **Instagram** product; for Path A configure "Instagram API with Instagram
+2. Add the **Instagram** product; for Path A (existing apps only, §1) configure "Instagram API with Instagram
    login" (Business Login), for Path B configure Facebook Login.
 3. **App Review reality (2026)**: with **Standard Access**, every permission works
    for users who hold a role on the app (admin/developer/tester) operating their own

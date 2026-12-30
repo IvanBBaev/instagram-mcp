@@ -111,7 +111,7 @@
           "name": "Which authentication path should I choose?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Instagram Login (Path A) is the simplest setup for publishing and engagement — it uses graph.instagram.com with granular scopes and a 60-day long-lived token. Facebook Login (Path B) uses graph.facebook.com v25.0 with an appsecret_proof, can issue a never-expiring system-user token, and is the only path that unlocks the discovery package."
+            "text": "With a new Meta app, choose Facebook Login (Path B): Meta does not let newly created apps set up Instagram Login. If your app already has it, Instagram Login (Path A) is the simplest setup for publishing and engagement — it uses graph.instagram.com with granular scopes and a 60-day long-lived token. Facebook Login (Path B) uses graph.facebook.com v25.0 with an appsecret_proof, can issue a never-expiring system-user token, and is the only path that unlocks the discovery package."
           }
         },
         {
@@ -572,16 +572,17 @@ instagram_post_image {
             <tr><td><strong>Request signing</strong></td><td>None</td><td><code>appsecret_proof</code> (HMAC-SHA256 of the token)</td></tr>
             <tr><td><strong>Token lifetime</strong></td><td>60-day long-lived, refreshable</td><td>Can be a never-expiring system-user token</td></tr>
             <tr><td><strong>Discovery package</strong></td><td>Not available</td><td>Available (subject to Meta feature access)</td></tr>
-            <tr><td><strong>Best for</strong></td><td>The simplest publishing &amp; engagement setup</td><td>Discovery, or a token that never expires</td></tr>
+            <tr><td><strong>Best for</strong></td><td>An app that already has Instagram Login</td><td>A new Meta app, discovery, or a token that never expires</td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
         <span class="c-ico" aria-hidden="true">🧭</span>
         <p>
-          <strong>Not sure?</strong> Start with <strong>Instagram Login (Path A)</strong>. Switch to
-          Facebook Login (Path B) only when you need the <code>discovery</code> package or a
-          never-expiring token. The tool surface is otherwise the same — discovery tools are simply
+          <strong>Not sure?</strong> With a new Meta app, use <strong>Facebook Login (Path B)</strong>: Meta does not
+          let newly created apps set up Instagram Login. If your app already has it, start with
+          Instagram Login (Path A) and switch only when you need the <code>discovery</code>
+          package or a never-expiring token. The tool surface is otherwise the same — discovery tools are simply
           absent on Path A.
         </p>
       </div>
@@ -1183,7 +1184,7 @@ IG_TOOL_PACKAGES=account,media,insights</code></pre>
       <p>No. Every call goes to an official Meta Graph API endpoint (<code>graph.instagram.com</code> or <code>graph.facebook.com</code>). There is no scraping, no private/undocumented API, and no credential or browser automation — authentication uses standard OAuth access tokens.</p>
 
       <h3>Which authentication path should I choose?</h3>
-      <p>Instagram Login (Path A) is the simplest setup for publishing and engagement — <code>graph.instagram.com</code>, granular scopes, and a 60-day long-lived token. Facebook Login (Path B) uses <code>graph.facebook.com</code> v25.0 with an <code>appsecret_proof</code>, can issue a never-expiring system-user token, and is the only path that unlocks the discovery package.</p>
+      <p>With a new Meta app, choose Facebook Login (Path B): Meta does not let newly created apps set up Instagram Login. If your app already has it, Instagram Login (Path A) is the simplest setup for publishing and engagement — <code>graph.instagram.com</code>, granular scopes, and a 60-day long-lived token. Facebook Login (Path B) uses <code>graph.facebook.com</code> v25.0 with an <code>appsecret_proof</code>, can issue a never-expiring system-user token, and is the only path that unlocks the discovery package.</p>
 
       <h3>Can it post or delete things without my say-so?</h3>
       <p>No. Every write previews by default and acts only when you pass <code>apply: true</code> (or set the standing <code>IG_WRITE_MODE=apply</code>). Deleting a comment is double-gated — it additionally requires <code>IG_ALLOW_DESTRUCTIVE=true</code> — and applied writes are appended to a local JSONL audit journal.</p>

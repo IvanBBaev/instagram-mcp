@@ -39,7 +39,14 @@ server does not attempt one.
 | **A — Instagram Login** (`ig-login`) | **No.** Just the IG professional account. |
 | **B — Facebook Login** (`fb-login`) | **Yes.** The IG account must be linked to a Facebook Page you administer. |
 
-Decide the path now (§4) — it shapes the rest of the setup.
+**A new Meta app can only use Path B.** Meta's
+[migration guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide)
+says "Newly created apps can't set up the Instagram API with Instagram Login."
+An app that already has it keeps working, with no end date announced *[verified
+2026-12-30]*. Meta recommends the Instagram API with Unified Login for new
+integrations; this server does not support it yet.
+
+Decide the path now (§6) — it shapes the rest of the setup.
 
 ## 2. Create a Meta app
 
@@ -50,13 +57,26 @@ Decide the path now (§4) — it shapes the rest of the setup.
    (App Dashboard → App settings → Basic). The secret is a credential — treat it
    like a password ([security.md](security.md) §2).
 
+Three of Meta's rules apply to your app even when you are its only user:
+
+- **The name** must not include "Instagram", "IG", "Insta", "Facebook" or "FB".
+- **A public privacy-policy URL is required** (Platform Terms §4.a), and the
+  policy must say how a person can ask for their data to be deleted (§4.b). It
+  is your app's policy, so a link to this project's
+  [privacy.md](privacy.md) does not replace it.
+- **Unused access can be withdrawn.** Meta may suspend a permission or feature
+  the app has not used within 28 days (Platform Terms §7.e.iii), and a
+  permission unused for 90 days must be granted again. If a tool starts failing
+  with a permission error after a quiet period, check the app in the dashboard
+  and run `login` again.
+
 ## 3. Add the Instagram product
 
 In the app's left nav, **Add Product → Instagram → Set up**, then configure the
 half that matches your path:
 
-- **Path A** — configure **"Instagram API with Instagram login"** (Business Login
-  for Instagram). Under its settings, add the OAuth **redirect URI** you will use
+- **Path A** (only an app that already has it; §1) — configure **"Instagram API
+  with Instagram login"** (Business Login for Instagram). Under its settings, add the OAuth **redirect URI** you will use
   for `login` (default `http://127.0.0.1:8723/callback`, see §5).
 - **Path B** — configure **Facebook Login** and the **Instagram** product; make
   sure the IG professional account is linked to a Facebook Page you administer,
@@ -127,7 +147,8 @@ Both paths reach the **same** IG professional account; pick by your situation.
 
 | Situation | Path |
 |---|---|
-| No Facebook presence, just an IG professional account | **A (`ig-login`)** — simplest setup |
+| A Meta app created now | **B (`fb-login`)** — new apps cannot set up Path A (§1) |
+| No Facebook presence, and an app that already has Instagram Login | **A (`ig-login`)** — simplest setup |
 | Existing Business Manager / `facebook-mcp` user | **B (`fb-login`)** — one app for both, never-expiring system-user token |
 | Needs **hashtag search / business discovery** | **B (`fb-login`)** — those are **Path-B-only**, and additionally need "Instagram Public Content Access" |
 

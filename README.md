@@ -116,7 +116,9 @@ credentials:
 }
 ```
 
-That is Path A (Instagram Login). For the token, the simplest path is the
+That is Path A (Instagram Login), which works only with a Meta app that already
+has it: Meta does not let a newly created app set it up, so a new app uses
+[Path B](#configure-credentials). For the token, the simplest path is the
 built-in `login` command — see [Configure credentials](#configure-credentials).
 Everything else is optional tuning; the full list is under
 [Configuration](#configuration).
@@ -159,7 +161,7 @@ and how it is signed:
 
 | Path | `IG_AUTH_MODE` | Host | Also needs | Notes |
 | ---- | -------------- | ---- | ---------- | ----- |
-| **A — Instagram Login** | `ig-login` | `graph.instagram.com` | — | `IG_ACCESS_TOKEN` holds a long-lived IG-login token. `appsecret_proof` is **not** supported and never sent. The simplest path. |
+| **A — Instagram Login** | `ig-login` | `graph.instagram.com` | — | `IG_ACCESS_TOKEN` holds a long-lived IG-login token. `appsecret_proof` is **not** supported and never sent. The simplest path, but only for a Meta app that already has it: newly created apps cannot set it up. |
 | **B — Facebook Login** | `fb-login` | `graph.facebook.com` | `IG_APP_ID` + `IG_APP_SECRET` | `IG_ACCESS_TOKEN` holds a Page / system-user token; requests carry an `appsecret_proof` HMAC. **Required for the discovery tools** (hashtag search, business discovery) and the @mention lookups. |
 
 With `IG_AUTH_MODE` unset the path is inferred: `fb-login` when both

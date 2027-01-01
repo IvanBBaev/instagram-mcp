@@ -417,7 +417,11 @@ function businessId(b: BusinessDiscovery): string {
   );
 }
 
-function businessToRecord(b: BusinessDiscovery, notes: string[]): Record<string, unknown> {
+function businessToRecord(
+  b: BusinessDiscovery,
+  mediaLimit: number,
+  notes: string[],
+): Record<string, unknown> {
   // `b.note` (a profile-less answer) and a non-string `b.id` never reach here:
   // `businessId` has already failed both, so `id` is published as it came.
   const rec: Record<string, unknown> = { ...b };
@@ -433,13 +437,22 @@ function businessToRecord(b: BusinessDiscovery, notes: string[]): Record<string,
   // stays as the guard `.map()` needs whatever the api type claims.
   delete rec.mediaUnreadable;
   if (Array.isArray(b.media)) {
-    const { records, omitted } = mediaRecords(b.media);
+    // The API keeps the complete edge. Enforce the requested page size here,
+    // before counting id-less entries, even if Graph ignored media.limit(0).
+    const overflow = b.media.length > mediaLimit;
+    const { records, omitted } = mediaRecords(overflow ? b.media.slice(0, mediaLimit) : b.media);
     rec.media = records;
     // CC-DATA-116: the edge's paging travels with the list, so a profile with
     // more posts than one page no longer reads as complete. `api/discovery`
     // sets `mediaPaging` together with `media` (readMediaEdge), so it is
     // present whenever this branch runs.
-    const paging = b.mediaPaging as BusinessMediaPaging;
+    // A cursor points beyond the full page and would skip the omitted tail.
+    const paging: BusinessMediaPaging = overflow
+      ? {
+          truncated: true,
+          note: 'Instagram returned more media than requested, so the list was cut within a page and no cursor can resume it',
+        }
+      : (b.mediaPaging as BusinessMediaPaging);
     rec.mediaPaging =
       paging.after === undefined
         ? { truncated: paging.truncated }
@@ -882,7 +895,7 @@ const discoverBusinessTool = defineTool({
           'media objects were requested instead',
       );
     }
-    const rec = businessToRecord({ ...biz, id }, notes);
+    const rec = businessToRecord({ ...biz, id }, mediaLimit, notes);
     if (clamped) rec.mediaLimitApplied = mediaLimit;
     if (notes.length > 0) rec.note = notes.join('; ');
     return json(rec, { pretty: ctx.settings.prettyJson });

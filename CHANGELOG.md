@@ -280,6 +280,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Business Discovery now respects the requested media limit even when Instagram
+  sends extra posts. A profile-only request returns no posts. When the result
+  ends within a page, the tool reports truncation and withholds the cursor
+  that would skip the remaining posts.
 - Comment threads and mention lookups now omit invalid like and comment
   counts. An overflowing count no longer hides the moderation status,
   replies or other usable fields.

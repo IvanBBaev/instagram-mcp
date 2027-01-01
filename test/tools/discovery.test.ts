@@ -2206,6 +2206,57 @@ test('an explicit mediaLimit below both the cap and the default is honored exact
   assert.ok(String(calls[0]?.params?.fields).includes('media.limit(2){'));
 });
 
+test('real McpServer: discover_business bounds an oversized page without skipping its tail', async () => {
+  const { req, calls } = fakeReq(() => ({
+    business_discovery: {
+      id: 'B1',
+      media: {
+        data: [
+          { id: 'p1', caption: 'first' },
+          { id: 'p2', caption: 'outside' },
+        ],
+        paging: { cursors: { after: 'PAST_TAIL' } },
+      },
+    },
+  }));
+  const live = await liveDiscoveryServer(req);
+  try {
+    for (const mediaLimit of [0, 1]) {
+      const result = await live.client.callTool({
+        name: 'instagram_discover_business',
+        arguments: { username: 'competitor', mediaLimit },
+      });
+      assert.notEqual(result.isError, true, JSON.stringify(result.content));
+      assert.deepEqual(result.structuredContent, {
+        id: 'B1',
+        media: mediaLimit === 0 ? [] : [{ id: 'p1', caption: fence('first') }],
+        mediaPaging: { truncated: true },
+        note: 'Instagram returned more media than requested, so the list was cut within a page and no cursor can resume it',
+      });
+      assert.doesNotMatch(JSON.stringify(result.content), /outside|PAST_TAIL/);
+    }
+    assert.equal(calls.length, 2);
+  } finally {
+    await live.close();
+  }
+});
+
+test('discover_business applies the server cap before filtering missing media ids', async () => {
+  const { req } = fakeReq(() => ({
+    business_discovery: { id: 'B1', media: { data: [null, { id: 'p2' }, { id: 'p3' }, null] } },
+  }));
+  const result = await tool('instagram_discover_business').handler(
+    { username: 'x', mediaLimit: 10 },
+    makeCtx(req, { settings: { maxItems: 2 } }),
+  );
+  const sc = result.structuredContent as Record<string, unknown>;
+  assert.equal(sc.mediaLimitApplied, 2);
+  assert.deepEqual(sc.media, [{ id: 'p2' }]);
+  assert.deepEqual(sc.mediaPaging, { truncated: true });
+  assert.equal(sc.omittedWithoutId, 1);
+  assert.match(String(sc.note), /mediaLimit 10 exceeds.*no cursor can resume it.*omitted 1 item/);
+});
+
 test('every discovered media object keeps its identity and gets a fenced caption', async () => {
   // Fencing has to cover the WHOLE list, not just the first entry: an attacker
   // controls which post carries the payload, so a fence applied to item one only

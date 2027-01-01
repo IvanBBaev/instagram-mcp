@@ -291,6 +291,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a cursor or use it to request another page.
 - Insights now count breakdown rows with missing or extra dimension labels
   in `omittedTotalValues`. Complete rows remain available in the same order.
+- Insights also count a malformed `dimension_keys` list as one omitted
+  breakdown. Valid totals and other breakdowns remain available.
 - Business Discovery and hashtag media now omit negative, fractional or
   imprecise counts. An overflowing count no longer fails the whole result.
 - Insights tools now omit non-string interval end times while keeping the

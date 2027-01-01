@@ -2360,6 +2360,45 @@ test('an unreadable demographic breakdown result is counted, not published as a 
   }
 });
 
+test('malformed dimension keys cost one breakdown and preserve other figures', async () => {
+  const results = [
+    { dimension_values: ['REELS'], value: 4 },
+    { dimension_values: ['STORY'], value: 0 },
+  ];
+  const valid = { dimension_keys: ['media_product_type'], results };
+  const broken = [null, 'media_product_type', [null]].map((keys) => ({
+    dimension_keys: keys,
+    results,
+  }));
+  const { ctx } = makeCtx({
+    response: {
+      data: [
+        { name: 'views', total_value: { value: 4, breakdowns: [...broken, valid] } },
+        { name: 'likes', total_value: { breakdowns: broken } },
+      ],
+    },
+  });
+  const live = await liveInsightsServer(ctx.req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_get_account_insights',
+      arguments: { metrics: ['views', 'likes'], breakdown: 'media_product_type' },
+    });
+    assert.notEqual(res.isError, true, JSON.stringify(res.content));
+    const sc = res.structuredContent as Record<string, unknown>;
+    assert.deepEqual(sc.metrics, [
+      {
+        name: 'views',
+        total_value: { value: 4, breakdowns: [valid] },
+        omittedTotalValues: 3,
+      },
+      { name: 'likes', omittedTotalValues: 3 },
+    ]);
+  } finally {
+    await live.close();
+  }
+});
+
 test('age and gender buckets require exactly one label per declared dimension', async () => {
   const name = 'follower_demographics_percentage';
   const keys = ['age', 'gender'];

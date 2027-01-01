@@ -170,7 +170,7 @@ function isReadableBreakdownResult(value: unknown, dimensions: number | undefine
  * or `'12'`, or a demographic bucket whose count was not a number, reached the
  * caller as data — the same defect CC-INS-19 closed for `values[]`. Each
  * measurement is judged on its own and the unreadable ones are counted: the
- * scalar `value`, a `breakdowns` entry with no readable `results` list (or a
+ * scalar `value`, an entry with unreadable `dimension_keys` or `results` (or a
  * `breakdowns` that is not a list at all), and each result without a finite
  * `value` and string `dimension_values`. A `total_value` that is present but not
  * an object counts as one. An object that lost measurements and has no readable
@@ -195,10 +195,17 @@ function totalValue(raw: unknown): { kept?: Record<string, unknown>; omitted: nu
         omitted += 1;
         continue;
       }
-      // The keys are optional. When present they label the values by position,
-      // so a lone age cannot identify a bucket in an age and gender breakdown.
+      // Absent keys are allowed. A malformed key list makes the whole
+      // breakdown unreadable, even when each result has the expected width.
       const keys = entry.dimension_keys;
-      const dimensions = isUnknownArray(keys) ? keys.length : undefined;
+      let dimensions: number | undefined;
+      if (keys !== undefined) {
+        if (!isUnknownArray(keys) || keys.some((key) => typeof key !== 'string')) {
+          omitted += 1;
+          continue;
+        }
+        dimensions = keys.length;
+      }
       const results = entry.results.filter((row) => isReadableBreakdownResult(row, dimensions));
       omitted += entry.results.length - results.length;
       readableResults += results.length;

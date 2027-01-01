@@ -3826,6 +3826,35 @@ test('the mention lookups fall back to `me` only when no account id is configure
   }
 });
 
+test('real McpServer: a different nested mention never reaches the requested result', async () => {
+  const { req, calls } = fakeReq(() => ({
+    id: '999',
+    mentioned_media: { id: 'm1', caption: 'unrelated caption' },
+    mentioned_comment: { id: 'C2', text: 'unrelated reply', media: { id: 'C1' } },
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    for (const [kind, args] of [
+      ['media', { mediaId: 'M1' }],
+      ['comment', { commentId: 'C1' }],
+    ] as const) {
+      const res = await live.client.callTool({
+        name: `instagram_get_mentioned_${kind}`,
+        arguments: args,
+      });
+      assert.equal(res.isError, true);
+      assert.equal(res.structuredContent, undefined);
+      assert.equal(
+        resultText(res),
+        `Instagram error (upstream): Instagram returned a different mentioned ${kind} id. Retry later.`,
+      );
+    }
+    assert.equal(calls.length, 2);
+  } finally {
+    await live.close();
+  }
+});
+
 test('a mention answer without its nested object fails the call rather than returning nothing', async () => {
   const { req } = fakeReq(() => ({ id: '999' }));
   await assert.rejects(

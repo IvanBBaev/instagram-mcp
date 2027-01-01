@@ -519,7 +519,12 @@ function assertFieldExpressionId(id: string, what: string): void {
  * field. A 200 without it — or a body that is no object at all — names no
  * mention, and an empty result would read as one that discloses nothing.
  */
-function mentionedObject(wire: unknown, field: string, what: string): Record<string, unknown> {
+function mentionedObject(
+  wire: unknown,
+  field: string,
+  what: string,
+  expectedId: string,
+): Record<string, unknown> {
   const nested: unknown =
     typeof wire === 'object' && wire !== null
       ? (wire as Record<string, unknown>)[field]
@@ -529,7 +534,15 @@ function mentionedObject(wire: unknown, field: string, what: string): Record<str
       kind: 'upstream',
     });
   }
-  return nested as Record<string, unknown>;
+  // The outer id is the account. Only the nested id identifies the requested
+  // mention. Keep the existing fallback for an omitted or unusable id.
+  const record = nested as Record<string, unknown>;
+  if (typeof record.id === 'string' && record.id !== '' && record.id !== expectedId) {
+    throw new InstagramError(`Instagram returned a different ${what} id. Retry later.`, {
+      kind: 'upstream',
+    });
+  }
+  return record;
 }
 
 /**
@@ -549,7 +562,12 @@ export async function getMentionedMedia(
     params: { fields: `mentioned_media.media_id(${params.mediaId}){${MENTIONED_MEDIA_FIELDS}}` },
     host: 'graph.facebook.com',
   });
-  return mentionedObject(wire, 'mentioned_media', 'mentioned media') as unknown as MentionedMedia;
+  return mentionedObject(
+    wire,
+    'mentioned_media',
+    'mentioned media',
+    params.mediaId,
+  ) as unknown as MentionedMedia;
 }
 
 /**
@@ -574,6 +592,7 @@ export async function getMentionedComment(
     wire,
     'mentioned_comment',
     'mentioned comment',
+    params.commentId,
   ) as unknown as MentionedComment;
 }
 

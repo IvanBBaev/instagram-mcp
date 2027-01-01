@@ -280,6 +280,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mention lookups now report an upstream error when Instagram returns a
+  different media or comment ID. A missing ID still uses the requested ID.
 - `instagram_list_comments` now keeps reply text disclosed only in a duplicate
   top-level comment. The reply stays under its parent and retains any text
   already shown there, including an explicit empty string. If that parent

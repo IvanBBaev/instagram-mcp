@@ -118,8 +118,8 @@ function harness(
     id: '1',
     data: [],
     // The @mention lookups refuse an answer without their nested object.
-    mentioned_media: { id: '1' },
-    mentioned_comment: { id: '1' },
+    mentioned_media: { id: '17895695668004550' },
+    mentioned_comment: { id: '17895695668004550' },
   },
 ): {
   req: IgRequestFn;

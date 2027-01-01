@@ -106,8 +106,8 @@ const RESPONSE = {
   },
   // The two @mention lookups read their object out of a nested field and
   // refuse an answer without it.
-  mentioned_media: { id: 'MM1', caption: 'c' },
-  mentioned_comment: { id: 'MC1', text: 't' },
+  mentioned_media: { id: 'M1', caption: 'c' },
+  mentioned_comment: { id: 'C1', text: 't' },
 };
 
 const req = (() => Promise.resolve(RESPONSE)) as unknown as IgRequestFn;

@@ -19,10 +19,10 @@
  * Every registered tool is driven through a real `McpServer` over an in-memory
  * transport — registry wrapper, output-schema validation and result redaction
  * included — so the assertions see what an MCP client sees. The upstream is a
- * stub whose every string field carries {@link HOSTILE}, and the free-text
- * arguments carry it too, so write previews that echo their input are measured
- * as well. A tool added tomorrow is walked automatically: the table is
- * `allTools`, not a list in this file.
+ * stub with {@link HOSTILE} in wire strings except where a lookup needs a
+ * matching id. Free-text arguments carry it too, so write previews that echo
+ * their input are measured as well. Walking `allTools` automatically covers
+ * any newly registered tools.
  *
  * Offline by construction: `makeRequest` returns the stub and
  * `globalThis.fetch` is poisoned for the duration of the file.
@@ -41,6 +41,7 @@ import type {
   ResolvedProfile,
 } from '../../src/core/types.js';
 import { registerTools } from '../../src/mcp/registry.js';
+import { fence } from '../../src/mcp/result.js';
 import { allTools } from '../../src/tools/index.js';
 import { fakeClock } from '../helpers/fake-clock.js';
 import { testSettings } from '../helpers/settings.js';
@@ -153,8 +154,10 @@ function hostileResponse(opts: IgRequestOptions): unknown {
     media: { ...hostileRecord(), data: [hostileRecord()] },
     children: { data: [hostileRecord()] },
     business_discovery: { ...hostileRecord(), media: { data: [hostileRecord()] } },
-    mentioned_media: hostileRecord(),
-    mentioned_comment: { ...hostileRecord(), media: hostileRecord() },
+    // Only the two lookup ids must match. Keep the account and comment's
+    // media id hostile to exercise their separate roles in the response.
+    mentioned_media: { ...hostileRecord(), id: BASE_ARGS.mediaId },
+    mentioned_comment: { ...hostileRecord(), id: BASE_ARGS.commentId, media: hostileRecord() },
   };
 }
 
@@ -394,6 +397,18 @@ test('the preview excerpt is the only derived caller text, and it is flat and bo
 test('structuredContent carries hostile wire text as received, never escaped or cut (CC-DATA-103)', async () => {
   const echoing = new Set<string>();
   for (const o of await observeAll()) {
+    if (o.label.startsWith('instagram_get_mentioned_media (')) {
+      const media = o.structured as { id: string; caption: string; username: string };
+      assert.equal(media.id, BASE_ARGS.mediaId, o.label);
+      assert.equal(media.caption, fence(HOSTILE), o.label);
+      assert.equal(media.username, fence(HOSTILE), o.label);
+    }
+    if (o.label.startsWith('instagram_get_mentioned_comment (')) {
+      const comment = o.structured as { id: string; text: string; media: { id: string } };
+      assert.equal(comment.id, BASE_ARGS.commentId, o.label);
+      assert.equal(comment.text, fence(HOSTILE), o.label);
+      assert.equal(comment.media.id, HOSTILE, o.label);
+    }
     if (o.label.startsWith('instagram_search_hashtag (')) {
       // Only a valid Graph id can round-trip through the hashtag media input.
       // Do not count this as an echo unless the usable match survives verbatim.

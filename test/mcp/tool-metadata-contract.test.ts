@@ -291,8 +291,8 @@ async function runProbe(spec: ToolSpec, config: ProbeConfig): Promise<Observatio
     // So do the @mention lookups, which refuse an answer without their
     // nested object.
     const fields = String(options.params?.fields ?? '');
-    if (fields.startsWith('mentioned_media')) return { mentioned_media: { id: 'M1' } } as T;
-    if (fields.startsWith('mentioned_comment')) return { mentioned_comment: { id: 'C1' } } as T;
+    if (fields.startsWith('mentioned_media')) return { mentioned_media: {} } as T;
+    if (fields.startsWith('mentioned_comment')) return { mentioned_comment: {} } as T;
     return {} as T;
   };
 

@@ -170,6 +170,17 @@ interface RawCommentDetail extends RawComment {
 }
 
 /**
+ * Graph can disclose the author inside `from` (CC-COM-26). A non-empty
+ * top-level string wins. A truthy non-string would suppress that fallback
+ * and then be dropped by the tool, losing a known author. Only the handle
+ * crosses into the domain object, where the tool fences it as untrusted text.
+ */
+function resolveAuthor(comment: Comment, from: RawComment['from']): void {
+  if (typeof comment.username === 'string' && comment.username !== '') return;
+  if (typeof from?.username === 'string') comment.username = from.username;
+}
+
+/**
  * Flatten Graph's inline `replies` edge to a plain (recursive) array.
  *
  * Three Graph answers stay three domain answers: no `replies` key means "not
@@ -196,13 +207,7 @@ function normalizeComment(raw: RawComment): Comment {
   // Only the inline edge can say that the thread continues (CC-COM-15).
   // A same-named extra field could invent a cut or fail SDK validation.
   delete comment.repliesTruncated;
-  // An author Graph disclosed only inside `from` is still a known author
-  // (CC-COM-26). `from` is consumed here and never reaches the domain object:
-  // its `id` is another opaque identifier the tools never ask for, and its
-  // `username` lands in the field the output schema and the [UNTRUSTED] fence
-  // already cover. An explicit top-level `username` wins — `from` only fills
-  // the hole, never overwrites what Graph disclosed directly.
-  if (typeof from?.username === 'string' && !comment.username) comment.username = from.username;
+  resolveAuthor(comment, from);
   if (Array.isArray(replies?.data)) comment.replies = replies.data.map(normalizeComment);
   if (repliesContinue(replies)) comment.repliesTruncated = true;
   return comment;
@@ -255,9 +260,7 @@ function normalizeCommentDetail(raw: RawCommentDetail): CommentDetail {
   const { replies, from, ...rest } = raw;
   const detail: CommentDetail = { ...rest };
   delete detail.repliesTruncated;
-  // The same author fold as {@link normalizeComment} (CC-COM-26), so the two
-  // bodies stay identical up to their declared types, as documented above.
-  if (typeof from?.username === 'string' && !detail.username) detail.username = from.username;
+  resolveAuthor(detail, from);
   if (Array.isArray(replies?.data)) detail.replies = replies.data.map(normalizeComment);
   if (repliesContinue(replies)) detail.repliesTruncated = true;
   return detail;

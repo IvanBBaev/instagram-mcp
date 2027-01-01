@@ -284,6 +284,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   imprecise counts. An overflowing count no longer fails the whole result.
 - Insights tools now omit non-string interval end times while keeping the
   measurements. A numeric timestamp could place a value in the wrong period.
+- Comment and reply reads now keep the author from `from.username` when
+  the top-level `username` is malformed. A valid direct handle still wins.
 - Comment reads now set `repliesTruncated` only when the inline replies
   have another page. An unrelated field with that name could mark a
   complete thread as incomplete or make a reply fail output validation.

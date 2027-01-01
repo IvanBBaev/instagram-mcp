@@ -1229,6 +1229,36 @@ test('listComments resolves an author Graph disclosed only inside from (CC-COM-2
   ]);
 });
 
+test('comment reads recover a disclosed author behind a malformed username', async () => {
+  const replies = [
+    { id: 'r1', username: 42, from: { id: 'u1', username: 'reader' } },
+    { id: 'r2', username: '', from: { username: 'guest' } },
+    { id: 'r3', username: 'direct', from: { username: 'other' } },
+    { id: 'r4', from: { username: true } },
+  ];
+  const expected = [
+    { id: 'r1', username: 'reader' },
+    { id: 'r2', username: 'guest' },
+    { id: 'r3', username: 'direct' },
+    { id: 'r4' },
+  ];
+  const { req } = fakeReq(() => ({ data: replies }));
+  const edge = await listCommentReplies(req, { commentId: 'C1', maxItems: 50 });
+  assert.deepEqual(edge.items, expected);
+
+  const raw = {
+    id: 'C1',
+    username: { invalid: true },
+    from: { id: 'u2', username: 'writer' },
+    hidden: false,
+    replies: { data: replies },
+  };
+  const detail = await getComment(fakeReq(() => raw).req, { commentId: 'C1' });
+  assert.deepEqual(detail, { id: 'C1', username: 'writer', hidden: false, replies: expected });
+  assert.deepEqual(raw.username, { invalid: true });
+  assert.equal(replies[0]?.username, 42);
+});
+
 test('listCommentReplies resolves the same from author on the /replies edge (CC-COM-26)', async () => {
   const { req, calls } = fakeReq(() => ({
     data: [

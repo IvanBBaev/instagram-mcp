@@ -3021,6 +3021,44 @@ test('list_comment_replies logs the comment it read and how wide the read was', 
   );
 });
 
+test('list_comments fences recovered authors and omits unreadable usernames', async () => {
+  const { req } = fakeReq(() => ({
+    data: [
+      {
+        id: 'c1',
+        username: true,
+        from: { id: 'u1', username: 'writer' },
+        replies: {
+          data: [
+            { id: 'r1', username: [], from: { id: 'u2', username: 'reader' } },
+            { id: 'r2', username: 42, from: { id: 'u3', username: false } },
+          ],
+        },
+      },
+    ],
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    assert.equal(res.isError, undefined);
+    assert.deepEqual(res.structuredContent, {
+      items: [
+        {
+          id: 'c1',
+          username: fence('writer'),
+          replies: [{ id: 'r1', username: fence('reader') }, { id: 'r2' }],
+        },
+      ],
+      paging: { truncated: false },
+    });
+  } finally {
+    await live.close();
+  }
+});
+
 test('list_comments fences the author retained from a repeated reply (CC-COM-27)', async () => {
   const { req } = fakeReq(() => ({
     data: [

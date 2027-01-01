@@ -219,6 +219,8 @@ saying the list was unreadable, not that the metrics had no data (CC-INS-22); a
 `discover_business` media edge that is not a list is left out with a `note`
 (CC-DATA-82) — a falsy one, or an edge that is not an object, included; an edge without
 `data`, or `null`, is Meta declining to disclose it and stays silent (CC-DATA-87).
+Business Discovery and hashtag media omit individual counts outside the non-negative
+safe integer range. Zero counts, profiles and media entries are preserved.
 A comment or tagged-media field of the wrong type is dropped from its record
 rather than failing the call — `get_comment`'s nested `media` context included
 (CC-COM-19). A

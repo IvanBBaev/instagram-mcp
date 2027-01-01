@@ -22,6 +22,7 @@
  */
 import { z } from 'zod';
 import { graphObjectId } from './ids.js';
+import { profileCount } from './profile-count.js';
 import { defineTool, type ToolSpec } from '../mcp/define.js';
 import { fence, json } from '../mcp/result.js';
 import {
@@ -282,7 +283,8 @@ function fenceField(rec: Record<string, unknown>, key: string): void {
 }
 
 /**
- * Keep a numeric field only when the wire really sent a number, else drop it.
+ * Counts must be non-negative safe integers, including on nested media.
+ * A numeric JSON value can overflow to Infinity or lose precision when parsed.
  *
  * The sibling of {@link fenceField} for the fields that carry no text. The api
  * layer CASTS the Graph body — `core/host` says so outright — so a property
@@ -294,7 +296,7 @@ function fenceField(rec: Record<string, unknown>, key: string): void {
  * one bad field costs nothing else (CC-PROC-172).
  */
 function numberField(rec: Record<string, unknown>, key: string): void {
-  if (typeof rec[key] !== 'number') delete rec[key];
+  if (profileCount(rec[key]) === undefined) delete rec[key];
 }
 
 /**

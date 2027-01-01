@@ -3199,6 +3199,75 @@ test('a discovered profile keeps its usable half when a nested media entry is mi
   }
 });
 
+test('discovery keeps profiles and media when optional counts are invalid numbers', async () => {
+  const overflow: unknown = JSON.parse('1e400');
+  const { req } = fakeReq(() => ({
+    business_discovery: {
+      id: 'B1',
+      username: 'competitor',
+      followers_count: -1,
+      follows_count: 2.5,
+      media_count: Number.MAX_SAFE_INTEGER + 1,
+      media: {
+        data: [
+          {
+            id: 'reel',
+            media_type: 'VIDEO',
+            like_count: 0,
+            comments_count: -4,
+            view_count: overflow,
+          },
+          { id: 'image', like_count: 1.5, comments_count: 2, extra: 7 },
+        ],
+      },
+    },
+  }));
+  const live = await liveDiscoveryServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_discover_business',
+      arguments: { username: 'competitor' },
+    });
+    assert.notEqual(res.isError, true);
+    assert.deepEqual(res.structuredContent, {
+      id: 'B1',
+      username: fence('competitor'),
+      media: [
+        { id: 'reel', media_type: 'VIDEO', like_count: 0 },
+        { id: 'image', comments_count: 2, extra: 7 },
+      ],
+      mediaPaging: { truncated: false },
+    });
+  } finally {
+    await live.close();
+  }
+});
+
+test('hashtag media keeps exact counts and omits imprecise ones', async () => {
+  const { req } = fakeReq(() => ({
+    data: [
+      { id: 'm1', like_count: Number.MAX_SAFE_INTEGER, comments_count: 0 },
+      {
+        id: 'm2',
+        media_type: 'IMAGE',
+        like_count: Number.MAX_SAFE_INTEGER + 1,
+        comments_count: 0.5,
+      },
+    ],
+  }));
+  const res = await tool('instagram_get_hashtag_media').handler(
+    { hashtagId: 'H1', edge: 'top' },
+    makeCtx(req),
+  );
+  assert.deepEqual(res.structuredContent, {
+    items: [
+      { id: 'm1', like_count: Number.MAX_SAFE_INTEGER, comments_count: 0 },
+      { id: 'm2', media_type: 'IMAGE' },
+    ],
+    paging: { truncated: false },
+  });
+});
+
 test('real McpServer: discover_business publishes view_count on reels and drops a mistyped one (CC-DATA-157)', async () => {
   const { req } = fakeReq(() => ({
     business_discovery: {

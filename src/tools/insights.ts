@@ -150,12 +150,15 @@ function isReadableInterval(value: unknown): value is Record<string, unknown> {
   return isFiniteNumber(v) || (isRecordObject(v) && Object.values(v).every(isFiniteNumber));
 }
 
-/** One breakdown result a caller can read: its bucket names and a finite count. */
-function isReadableBreakdownResult(value: unknown): boolean {
+/** A finite measurement with a bucket label for each declared dimension. */
+function isReadableBreakdownResult(value: unknown, dimensions: number | undefined): boolean {
   if (!isRecordObject(value)) return false;
   const dims = value.dimension_values;
   return (
-    isFiniteNumber(value.value) && isUnknownArray(dims) && dims.every((d) => typeof d === 'string')
+    isFiniteNumber(value.value) &&
+    isUnknownArray(dims) &&
+    (dimensions === undefined || dims.length === dimensions) &&
+    dims.every((d) => typeof d === 'string')
   );
 }
 
@@ -192,7 +195,11 @@ function totalValue(raw: unknown): { kept?: Record<string, unknown>; omitted: nu
         omitted += 1;
         continue;
       }
-      const results = entry.results.filter(isReadableBreakdownResult);
+      // The keys are optional. When present they label the values by position,
+      // so a lone age cannot identify a bucket in an age and gender breakdown.
+      const keys = entry.dimension_keys;
+      const dimensions = isUnknownArray(keys) ? keys.length : undefined;
+      const results = entry.results.filter((row) => isReadableBreakdownResult(row, dimensions));
       omitted += entry.results.length - results.length;
       readableResults += results.length;
       kept.push({ ...entry, results });

@@ -234,7 +234,9 @@ keeps that measurement even if its optional `end_time` is missing or malformed.
 Only string timestamps are returned. A `total_value` measurement
 that is unreadable — a non-numeric `value`, a breakdown result without a finite `value` and
 string `dimension_values`, or a breakdown with no `results` list — is left out and counted
-in `omittedTotalValues` (CC-INS-20, CC-INS-21). A requested metric
+in `omittedTotalValues` (CC-INS-20, CC-INS-21). When a breakdown lists
+`dimension_keys`, each result must have one label per key in `dimension_values`.
+A result with too few or too many labels also counts as one omission. A requested metric
 with no row at all is named in `missingMetrics` (CC-INS-17). A metric named more than once
 in `metrics` is requested once and named at most once, in first-occurrence order.
 

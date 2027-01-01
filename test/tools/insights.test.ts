@@ -2360,6 +2360,71 @@ test('an unreadable demographic breakdown result is counted, not published as a 
   }
 });
 
+test('age and gender buckets require exactly one label per declared dimension', async () => {
+  const name = 'follower_demographics_percentage';
+  const keys = ['age', 'gender'];
+  const first = { dimension_values: ['18-24', 'F'], value: 12.5 };
+  const last = { dimension_values: ['25-34', 'M'], value: 0 };
+  const results = [
+    first,
+    { dimension_values: ['18-24'], value: 5 },
+    { dimension_values: ['25-34', 'M', 'extra'], value: 4 },
+    last,
+  ];
+  const total = { breakdowns: [{ dimension_keys: keys, results }] };
+  const { ctx } = makeCtx({
+    response: { data: [{ name, total_value: total }] },
+    authPath: 'fb-login',
+    accountId: '5',
+  });
+  const res = await toolByName('instagram_get_audience_demographics').handler(
+    { metrics: [name], breakdown: 'age,gender' },
+    ctx,
+  );
+  assert.deepEqual(res.structuredContent, {
+    breakdown: 'age,gender',
+    metrics: [
+      {
+        name,
+        total_value: { breakdowns: [{ dimension_keys: keys, results: [first, last] }] },
+        omittedTotalValues: 2,
+      },
+    ],
+  });
+});
+
+test('a missing bucket label loses only that result and optional keys can be absent', async () => {
+  const unkeyed = { results: [{ dimension_values: ['Sofia'], value: 3 }] };
+  const city = { dimension_keys: ['city'], results: [{ dimension_values: [], value: 5 }] };
+  const { ctx } = makeCtx({
+    response: {
+      data: [
+        { name: 'follower_demographics', total_value: { breakdowns: [unkeyed] } },
+        { name: 'engaged_audience_demographics', total_value: { breakdowns: [city] } },
+      ],
+    },
+  });
+  const live = await liveInsightsServer(ctx.req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_get_audience_demographics',
+      arguments: {
+        metrics: ['follower_demographics', 'engaged_audience_demographics'],
+        breakdown: 'city',
+        timeframe: 'this_month',
+      },
+    });
+    assert.notEqual(res.isError, true, JSON.stringify(res.content));
+    const sc = res.structuredContent as Record<string, unknown>;
+    assert.deepEqual(sc.metrics, [
+      { name: 'follower_demographics', total_value: { breakdowns: [unkeyed] } },
+      { name: 'engaged_audience_demographics', omittedTotalValues: 1 },
+    ]);
+  } finally {
+    await live.close();
+  }
+});
+
 test('a clean demographic breakdown passes through whole and counts nothing (CC-INS-21)', async () => {
   // The positive half: an entry whose `results` list is EMPTY is a readable
   // answer ("no buckets"), not a lost one, and an absent `value` on a

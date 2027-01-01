@@ -1444,6 +1444,109 @@ test('overlapping pages keep the last disclosed author of an inline reply (CC-CO
   assert.equal(res.truncated, false);
 });
 
+test('reply text and authors survive on different pages without overwriting inline text (CC-COM-27)', async () => {
+  const inline = [
+    { id: 'r1', text: null },
+    { id: 'r2', text: '' },
+    { id: 'r3', text: 'keep' },
+    { id: 'r4' },
+  ];
+  const { req, calls } = fakeReq((opts) =>
+    opts.params?.after === undefined
+      ? {
+          data: [
+            { id: 'c1', replies: { data: inline } },
+            { id: 'r1', text: 'please review' },
+            { id: 'r4', text: 'earlier' },
+          ],
+          paging: { cursors: { after: 'next' }, next: 'n' },
+        }
+      : {
+          data: [
+            { id: 'r1', text: 42, from: { username: 'reader' } },
+            { id: 'r2', text: 'older text' },
+            { id: 'r3', text: 'other text' },
+            { id: 'r4', text: '' },
+          ],
+        },
+  );
+  const result = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.items, [
+    {
+      id: 'c1',
+      replies: [
+        { id: 'r1', text: 'please review', username: 'reader' },
+        { id: 'r2', text: '' },
+        { id: 'r3', text: 'keep' },
+        { id: 'r4', text: '' },
+      ],
+    },
+  ]);
+  assert.equal(inline[0]?.text, null);
+  assert.equal(result.truncated, false);
+});
+
+test('a discarded parent cannot hide another reply across pages (CC-COM-27)', async () => {
+  const first = [
+    // The surviving top-level copy can itself replace another duplicate.
+    { id: 'a', text: 'first', replies: { data: [{ id: 'last' }] } },
+    { id: 'b', username: 'second' },
+    { id: 'both', text: 'visible' },
+    { id: 'last', text: 'nested' },
+  ];
+  const second = [
+    {
+      id: 'r',
+      replies: {
+        data: [
+          { id: 'a', from: { username: 'reader' } },
+          { id: 'b', text: 'second reply' },
+          { id: 'both', text: 'other', username: 'guest' },
+        ],
+      },
+    },
+    { id: 'root', replies: { data: [{ id: 'r' }, { id: 'both', username: 'known' }] } },
+  ];
+  for (const reversed of [false, true]) {
+    const pages = reversed ? [second, first] : [first, second];
+    const { req } = fakeReq((opts) =>
+      opts.params?.after === undefined
+        ? { data: pages[0], paging: { cursors: { after: 'more' }, next: 'n' } }
+        : { data: pages[1] },
+    );
+    const result = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+    const a = {
+      id: 'a',
+      text: 'first',
+      username: 'reader',
+      replies: [{ id: 'last', text: 'nested' }],
+    };
+    const b = { id: 'b', username: 'second', text: 'second reply' };
+    const root = {
+      id: 'root',
+      replies: [{ id: 'r' }, { id: 'both', username: 'known', text: 'visible' }],
+    };
+    assert.deepEqual(result.items, reversed ? [root, a, b] : [a, b, root]);
+    assert.equal(result.truncated, false);
+  }
+});
+
+test('cyclic reply IDs alone cannot suppress every comment (CC-COM-27)', async () => {
+  const { req } = fakeReq(() => ({
+    data: [
+      { id: 'a', replies: { data: [{ id: 'b' }] } },
+      { id: 'b', replies: { data: [{ id: 'a' }] } },
+      { id: 'self', replies: { data: [{ id: 'self' }] } },
+    ],
+  }));
+  const result = await listComments(req, { mediaId: 'M1', maxItems: 200 });
+  assert.deepEqual(
+    result.items.map((row) => row.id),
+    ['a', 'b', 'self'],
+  );
+});
+
 test('only visible reply paths suppress top-level copies across pages (CC-COM-27)', async () => {
   const { req } = fakeReq((opts) =>
     opts.params?.after === undefined

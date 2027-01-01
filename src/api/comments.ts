@@ -274,8 +274,8 @@ export interface ListCommentsParams extends PageParams {
 }
 
 /**
- * Drop replies that Graph ALSO returned as top-level comments, and finish the
- * author information those duplicates carry.
+ * Drop replies that Graph ALSO returned as top-level comments, keeping the
+ * author and text disclosed by either copy.
  *
  * The `/{media-id}/comments` edge is observed (CC-COM-27) returning a reply
  * twice on one listing: once inline under its parent's `replies` array, where
@@ -285,10 +285,10 @@ export interface ListCommentsParams extends PageParams {
  * author-unknown; moderation counts and reply decisions were inflated by the
  * duplicates.
  *
- * The inline copy is the one that keeps its place: the top-level duplicate is
- * removed, and its resolved `username` is handed DOWN to the inline reply, so
- * dedup never loses the author. Matching is by comment id only; an entry with
- * no usable id (CC-COM-16) can neither match nor be removed, and passes
+ * A visible inline copy keeps its place: the top-level duplicate is removed
+ * after filling in any missing `username` and `text`. An explicit
+ * empty string on the inline reply wins. Matching is by comment id only.
+ * An entry with no usable id (CC-COM-16) can neither match nor be removed and passes
  * through for the tool layer to count. Ids are Graph-global, so an id equal to
  * an inline reply's is that reply and nothing else.
  *
@@ -304,31 +304,78 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     return typeof comment?.id === 'string' && comment.id !== '';
   }
   const visible = items.filter(hasId);
-  // Pages can overlap. A repeated copy without an author must not erase
-  // the last username disclosed for the reply on an earlier page.
-  const authors = new Map<string, string>();
-  for (const comment of visible) {
-    if (typeof comment.username === 'string') authors.set(comment.id, comment.username);
+  // Overlapping pages can disclose the author and text on different copies.
+  // Keep the last string for each field independently.
+  interface Copies {
+    rows: Comment[];
+    inline: Comment[];
+    children: Copies[];
+    parents: number;
+    hidden: boolean;
+    username?: string;
+    text?: string;
   }
-  const nestedIds = new Set<string>();
+  const copies = new Map<string, Copies>();
+  for (const comment of visible) {
+    const group: Copies = copies.get(comment.id) ?? {
+      rows: [],
+      inline: [],
+      children: [],
+      parents: 0,
+      hidden: false,
+    };
+    group.rows.push(comment);
+    if (typeof comment.username === 'string') group.username = comment.username;
+    if (typeof comment.text === 'string') group.text = comment.text;
+    copies.set(comment.id, group);
+  }
 
-  function reconcile(comment: Comment): void {
+  function indexReplies(comment: Comment, root: Copies): void {
     if (!Array.isArray(comment.replies)) return;
     for (const reply of comment.replies) {
       if (!hasId(reply)) continue;
-      nestedIds.add(reply.id);
-      const username = authors.get(reply.id);
-      if (typeof reply.username !== 'string' && username !== undefined) {
-        reply.username = username;
+      const child = copies.get(reply.id);
+      if (child && child !== root) {
+        root.children.push(child);
+        child.parents += 1;
+        child.inline.push(reply);
       }
       // A reply can itself be a parent, and Graph duplicates threads at any
-      // depth, so the walk descends the whole thread it just cleaned.
-      reconcile(reply);
+      // depth, so the walk descends the whole thread.
+      indexReplies(reply, root);
     }
   }
 
-  for (const comment of visible) reconcile(comment);
-  return items.filter((c) => !nestedIds.has(c?.id));
+  for (const root of copies.values()) {
+    for (const comment of root.rows) indexReplies(comment, root);
+  }
+  // Only an inline path under a retained row replaces a top-level copy. A
+  // removed parent may be the only other place its own replies were listed.
+  // Resolve parents first without recursion across pages. A cycle of IDs
+  // alone cannot establish that any copy is visible elsewhere.
+  const pending = [...copies.values()].filter((group) => group.parents === 0);
+  for (const root of pending) {
+    for (const child of root.children) {
+      if (!root.hidden) child.hidden = true;
+      child.parents -= 1;
+      if (child.parents === 0) pending.push(child);
+    }
+  }
+  for (const group of copies.values()) {
+    if (group.inline.length === 0) continue;
+    // A discarded parent may have the only disclosed author or text.
+    for (const reply of group.inline) {
+      if (typeof reply.username === 'string') group.username ??= reply.username;
+      if (typeof reply.text === 'string') group.text ??= reply.text;
+    }
+    for (const row of group.hidden ? group.inline : group.rows) {
+      if (typeof row.username !== 'string' && group.username !== undefined) {
+        row.username = group.username;
+      }
+      if (typeof row.text !== 'string' && group.text !== undefined) row.text = group.text;
+    }
+  }
+  return items.filter((c) => !copies.get(c?.id)?.hidden);
 }
 
 /**

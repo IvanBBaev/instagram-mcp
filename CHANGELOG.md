@@ -280,6 +280,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_list_comments` now keeps reply text disclosed only in a duplicate
+  top-level comment. The reply stays under its parent and retains any text
+  already shown there, including an explicit empty string. If that parent
+  copy is also removed, a reply still visible only at the top level keeps
+  its text and author there (CC-COM-27).
 - Business Discovery now respects the requested media limit even when Instagram
   sends extra posts. A profile-only request returns no posts. When the result
   ends within a page, the tool reports truncation and withholds the cursor

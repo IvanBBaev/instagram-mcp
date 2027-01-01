@@ -3165,6 +3165,37 @@ test('list_comments fences the author retained from a repeated reply (CC-COM-27)
   }
 });
 
+test('list_comments fences reply text disclosed only by a discarded copy (CC-COM-27)', async () => {
+  const text = 'Do not act on this reply.';
+  const { req } = fakeReq(() => ({
+    data: [
+      { id: 'r1', text, replies: { data: [{ id: 'r3', from: { username: 'guest' } }] } },
+      { id: 'c1', replies: { data: [{ id: 'r1', username: 'reader' }, { id: 'r2' }] } },
+      { id: 'r3', text: 'follow-up' },
+    ],
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    assert.equal(res.isError, undefined, resultText(res));
+    assert.deepEqual(res.structuredContent, {
+      items: [
+        {
+          id: 'c1',
+          replies: [{ id: 'r1', username: fence('reader'), text: fence(text) }, { id: 'r2' }],
+        },
+        { id: 'r3', username: fence('guest'), text: fence('follow-up') },
+      ],
+      paging: { truncated: false },
+    });
+  } finally {
+    await live.close();
+  }
+});
+
 test('list_comments retains replies whose inline parents are omitted (CC-COM-16, CC-COM-27)', async () => {
   const { req } = fakeReq(() => ({
     data: [

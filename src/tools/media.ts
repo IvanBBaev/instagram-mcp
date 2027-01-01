@@ -590,25 +590,39 @@ const getMediaTool = defineTool({
     // shape when no source lists an item — plus a note naming the error kind.
     // No retry beyond the transport's own policy; anything that is not an
     // InstagramError is a defect, not an upstream answer, and still propagates.
-    let fallbackNote: string | undefined;
-    if (
+    const usedFallback =
       media.media_type === 'CAROUSEL_ALBUM' &&
-      (media.children === undefined || media.children.length === 0)
-    ) {
+      (media.children === undefined || media.children.length === 0);
+    let fallbackError: string | undefined;
+    if (usedFallback) {
       try {
         const children = await getMediaChildren(ctx.req, { mediaId: args.mediaId });
         if (children.length > 0) media.children = children;
       } catch (err) {
         if (!isInstagramError(err)) throw err;
-        fallbackNote = childrenFallbackNote(err.kind);
+        fallbackError = err.kind;
       }
     }
 
     const rec = mediaDetailToRecord(media, args.mediaId);
-    // The fallback runs only when the inline edge listed nothing, and a failed
-    // fallback sets nothing, so this record has no children and hence no
-    // omitted-children note to join with: plain assignment is exact.
-    if (fallbackNote !== undefined) rec.note = fallbackNote;
+    // Keep the returned id (CC-DATA-77). Inline children came with that detail,
+    // but the separate edge always uses the caller's id, even on a mismatch.
+    if (rec.id !== args.mediaId) {
+      const notes = [
+        'Instagram returned a different media id. The requested media detail is unconfirmed.',
+      ];
+      if (usedFallback) {
+        notes.push(
+          fallbackError === undefined
+            ? 'The /children lookup used the requested id. Items may belong to another album.'
+            : `The /children lookup for the requested id failed (${fallbackError}).`,
+        );
+      }
+      if (typeof rec.note === 'string') notes.push(rec.note);
+      rec.note = notes.join(' ');
+    } else if (fallbackError !== undefined) {
+      rec.note = childrenFallbackNote(fallbackError);
+    }
     return json(rec, { pretty: ctx.settings.prettyJson });
   },
 });

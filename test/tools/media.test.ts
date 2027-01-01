@@ -1465,6 +1465,12 @@ test('the /children fallback addresses the id the CALLER asked for, not the one 
   const sc = res.structuredContent as { children?: Array<{ id: string }> };
   assert.equal(calls[1]?.path, '/M5/children', 'the echoed id is never used to build a path');
   assert.equal(sc.children?.length, 1);
+  assert.equal(res.structuredContent?.id, 'SOMETHING-ELSE');
+  assert.equal(
+    res.structuredContent?.note,
+    'Instagram returned a different media id. The requested media detail is unconfirmed. ' +
+      'The /children lookup used the requested id. Items may belong to another album.',
+  );
 });
 
 test('mediaTools advertises the listing before the fetch', () => {
@@ -1828,6 +1834,70 @@ test('get_media keeps the id Meta sends over the requested one (CC-DATA-77)', as
     makeCtx(fakeReq(() => ({ id: 'M-GRAPH', media_type: 'IMAGE' })).req),
   );
   assert.equal(res.structuredContent?.id, 'M-GRAPH');
+  assert.equal(
+    res.structuredContent?.note,
+    'Instagram returned a different media id. The requested media detail is unconfirmed.',
+  );
+});
+
+test('get_media distinguishes inline and separately read items on an id mismatch', async () => {
+  for (const inline of [true, false]) {
+    const children = { data: [{ id: 'k1' }, {}] };
+    const { req, calls } = fakeReq((opts) => {
+      if (opts.path === '/M1') {
+        return {
+          id: 'M2',
+          media_type: 'CAROUSEL_ALBUM',
+          note: 'external note',
+          omittedWithoutId: 99,
+          ...(inline ? { children } : {}),
+        };
+      }
+      if (opts.path === '/M1/children') return children;
+      throw new Error(`unexpected ${opts.path}`);
+    });
+    const live = await liveMediaServer(req);
+    try {
+      const res = await live.client.callTool({
+        name: 'instagram_get_media',
+        arguments: { mediaId: 'M1' },
+      });
+      assert.equal(res.isError, undefined, callText(res));
+      assert.equal(calls.length, inline ? 1 : 2);
+      assert.deepEqual(res.structuredContent, {
+        id: 'M2',
+        media_type: 'CAROUSEL_ALBUM',
+        children: [{ id: 'k1' }],
+        omittedWithoutId: 1,
+        note:
+          'Instagram returned a different media id. The requested media detail is unconfirmed. ' +
+          (inline
+            ? ''
+            : 'The /children lookup used the requested id. Items may belong to another album. ') +
+          'omitted 1 carousel child Instagram returned without a usable id (nothing can address ' +
+          'an object with no id), so the album holds more items than children lists',
+      });
+      assert.match(callText(res), /different media id/);
+    } finally {
+      await live.close();
+    }
+  }
+});
+
+test('get_media keeps the id warning when the requested album edge fails', async () => {
+  const { req, calls } = fakeReq((opts) => {
+    if (opts.path === '/M1') return { id: 'M2', media_type: 'CAROUSEL_ALBUM' };
+    throw new InstagramError('server error', { kind: 'upstream' });
+  });
+  const result = await tool('instagram_get_media').handler({ mediaId: 'M1' }, makeCtx(req));
+  assert.equal(calls[1]?.path, '/M1/children');
+  assert.deepEqual(result.structuredContent, {
+    id: 'M2',
+    media_type: 'CAROUSEL_ALBUM',
+    note:
+      'Instagram returned a different media id. The requested media detail is unconfirmed. ' +
+      'The /children lookup for the requested id failed (upstream).',
+  });
 });
 
 // --- instagram_list_stories (CC-DATA-119) ------------------------------------

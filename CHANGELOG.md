@@ -280,6 +280,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `instagram_get_media` warns when Instagram returns a different media ID.
+  For albums, the warning distinguishes items read separately using the
+  requested ID from items included with the returned media (CC-DATA-77).
 - Mention lookups now report an upstream error when Instagram returns a
   different media or comment ID. A missing ID still uses the requested ID.
 - `instagram_list_comments` now keeps reply text disclosed only in a duplicate

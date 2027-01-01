@@ -3196,6 +3196,45 @@ test('list_comments fences reply text disclosed only by a discarded copy (CC-COM
   }
 });
 
+test('list_comments keeps valid reply measurements after dropping duplicates', async () => {
+  const timestamp = '2026-01-02T03:04:05+0000';
+  const { req } = fakeReq(() => ({
+    data: [
+      { id: 'r1', timestamp, like_count: 0 },
+      { id: 'c1', replies: { data: [{ id: 'r1', text: 'reply' }] } },
+      { id: 'r2', timestamp, like_count: '3' },
+      {
+        id: 'r3',
+        replies: {
+          data: [
+            { id: 'r2', like_count: 5 },
+            { id: 'r4', timestamp, like_count: 0 },
+          ],
+        },
+      },
+      { id: 'c2', replies: { data: [{ id: 'r3', replies: { data: [{ id: 'r4' }] } }] } },
+    ],
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const res = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    assert.equal(res.isError, undefined, resultText(res));
+    assert.deepEqual(res.structuredContent, {
+      items: [
+        { id: 'c1', replies: [{ id: 'r1', text: fence('reply'), timestamp, like_count: 0 }] },
+        { id: 'r2', timestamp, like_count: 5 },
+        { id: 'c2', replies: [{ id: 'r3', replies: [{ id: 'r4', timestamp, like_count: 0 }] }] },
+      ],
+      paging: { truncated: false },
+    });
+  } finally {
+    await live.close();
+  }
+});
+
 test('list_comments retains replies whose inline parents are omitted (CC-COM-16, CC-COM-27)', async () => {
   const { req } = fakeReq(() => ({
     data: [

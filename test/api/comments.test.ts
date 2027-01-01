@@ -1487,6 +1487,81 @@ test('reply text and authors survive on different pages without overwriting inli
   assert.equal(result.truncated, false);
 });
 
+test('reply timestamps and likes survive overlapping pages independently (CC-COM-27)', async () => {
+  const timestamp = '2026-01-02T03:04:05+0000';
+  const later = '2026-01-02T04:05:06+0000';
+  const inline = [
+    { id: 'r1', timestamp: null, like_count: -1 },
+    { id: 'r2', timestamp, like_count: 0 },
+    { id: 'r3' },
+    { id: 'r4' },
+  ];
+  const { req, calls } = fakeReq((opts) =>
+    opts.params?.after === undefined
+      ? {
+          data: [
+            { id: 'c1', replies: { data: inline } },
+            { id: 'r1', timestamp, like_count: 2 },
+            { id: 'r3', like_count: 0 },
+          ],
+          paging: { cursors: { after: 'more' }, next: 'n' },
+        }
+      : {
+          data: [
+            { id: 'r1', timestamp: ' ', like_count: 4 },
+            { id: 'r2', timestamp: later, like_count: 9 },
+            { id: 'r3', timestamp: later, like_count: 1.5 },
+            { id: 'r4', timestamp: 0, like_count: Number.MAX_SAFE_INTEGER + 1 },
+          ],
+        },
+  );
+  const result = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.items, [
+    {
+      id: 'c1',
+      replies: [
+        { id: 'r1', timestamp, like_count: 4 },
+        { id: 'r2', timestamp, like_count: 0 },
+        { id: 'r3', timestamp: later, like_count: 0 },
+        { id: 'r4' },
+      ],
+    },
+  ]);
+  assert.equal(inline[0]?.timestamp, null);
+  assert.equal(inline[0]?.like_count, -1);
+  assert.equal(result.truncated, false);
+});
+
+test('a discarded parent can supply nested reply measurements (CC-COM-27)', async () => {
+  const timestamp = '2026-01-02T03:04:05+0000';
+  const kept = [{ id: 'a', like_count: 0 }, { id: 'b' }, { id: 'c' }];
+  const other = [
+    { id: 'a', timestamp, like_count: 7 },
+    { id: 'b', timestamp: ' ', like_count: 0 },
+    { id: 'C', timestamp, like_count: 5 },
+  ];
+  const root = { id: 'p', replies: { data: [{ id: 'r', replies: { data: kept } }] } };
+  const duplicate = { id: 'r', replies: { data: other } };
+  for (const reversed of [false, true]) {
+    const pages = reversed ? [duplicate, root] : [root, duplicate];
+    const { req } = fakeReq((opts) =>
+      opts.params?.after === undefined
+        ? { data: [pages[0]], paging: { cursors: { after: 'more' }, next: 'n' } }
+        : { data: [pages[1]] },
+    );
+    const result = await listComments(req, { mediaId: 'M1', fetchAll: true, maxItems: 200 });
+    const replies = [
+      { id: 'a', timestamp, like_count: 0 },
+      { id: 'b', like_count: 0 },
+      { id: 'c' },
+    ];
+    assert.deepEqual(result.items, [{ id: 'p', replies: [{ id: 'r', replies }] }]);
+    assert.equal(result.truncated, false);
+  }
+  assert.deepEqual(kept, [{ id: 'a', like_count: 0 }, { id: 'b' }, { id: 'c' }]);
+});
+
 test('a discarded parent cannot hide another reply across pages (CC-COM-27)', async () => {
   const first = [
     // The surviving top-level copy can itself replace another duplicate.

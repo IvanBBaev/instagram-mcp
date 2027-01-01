@@ -290,6 +290,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already shown there, including an explicit empty string. If that parent
   copy is also removed, a reply still visible only at the top level keeps
   its text and author there (CC-COM-27).
+- `instagram_list_comments` keeps a reply's timestamp and like count when
+  only a duplicate copy includes them, including when both copies are nested
+  under the same repeated parent. An existing zero count is preserved.
 - Business Discovery now respects the requested media limit even when Instagram
   sends extra posts. A profile-only request returns no posts. When the result
   ends within a page, the tool reports truncation and withholds the cursor

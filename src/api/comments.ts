@@ -275,7 +275,7 @@ export interface ListCommentsParams extends PageParams {
 
 /**
  * Drop replies that Graph ALSO returned as top-level comments, keeping the
- * author and text disclosed by either copy.
+ * author, text, timestamp and like count disclosed by either copy.
  *
  * The `/{media-id}/comments` edge is observed (CC-COM-27) returning a reply
  * twice on one listing: once inline under its parent's `replies` array, where
@@ -286,8 +286,8 @@ export interface ListCommentsParams extends PageParams {
  * duplicates.
  *
  * A visible inline copy keeps its place: the top-level duplicate is removed
- * after filling in any missing `username` and `text`. An explicit
- * empty string on the inline reply wins. Matching is by comment id only.
+ * after filling in missing fields. Explicit empty text and a zero like
+ * count on the inline reply win. Matching is by comment id only.
  * An entry with no usable id (CC-COM-16) can neither match nor be removed and passes
  * through for the tool layer to count. Ids are Graph-global, so an id equal to
  * an inline reply's is that reply and nothing else.
@@ -303,19 +303,34 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
   function hasId(comment: Comment): boolean {
     return typeof comment?.id === 'string' && comment.id !== '';
   }
+  function usableLikes(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
+  function hasTimestamp(value: unknown): value is string {
+    return typeof value === 'string' && value.trim() !== '';
+  }
   const visible = items.filter(hasId);
-  // Overlapping pages can disclose the author and text on different copies.
-  // Keep the last string for each field independently.
-  interface Copies {
-    rows: Comment[];
+  // Overlapping pages can disclose each field on a different copy.
+  // Keep the last usable value for each field independently.
+  interface Measurements {
     inline: Comment[];
+    timestamp?: string;
+    likes?: number;
+  }
+  interface Copies extends Measurements {
+    rows: Comment[];
     children: Copies[];
     parents: number;
     hidden: boolean;
     username?: string;
     text?: string;
   }
+  interface InlineCopy {
+    root: Copies;
+    reply: Comment;
+  }
   const copies = new Map<string, Copies>();
+  const inlineOnly = new Map<string, InlineCopy[]>();
   for (const comment of visible) {
     const group: Copies = copies.get(comment.id) ?? {
       rows: [],
@@ -327,6 +342,8 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     group.rows.push(comment);
     if (typeof comment.username === 'string') group.username = comment.username;
     if (typeof comment.text === 'string') group.text = comment.text;
+    if (hasTimestamp(comment.timestamp)) group.timestamp = comment.timestamp;
+    if (usableLikes(comment.like_count)) group.likes = comment.like_count;
     copies.set(comment.id, group);
   }
 
@@ -335,7 +352,13 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
     for (const reply of comment.replies) {
       if (!hasId(reply)) continue;
       const child = copies.get(reply.id);
-      if (child && child !== root) {
+      if (!child) {
+        // A nested reply can occur under both copies of a parent without a
+        // top-level row of its own. It has no role in deciding which rows stay.
+        const group: InlineCopy[] = inlineOnly.get(reply.id) ?? [];
+        group.push({ root, reply });
+        inlineOnly.set(reply.id, group);
+      } else if (child !== root) {
         root.children.push(child);
         child.parents += 1;
         child.inline.push(reply);
@@ -361,19 +384,43 @@ function dropTopLevelReplyDuplicates(items: Comment[]): Comment[] {
       if (child.parents === 0) pending.push(child);
     }
   }
+  function fillMeasurements(group: Measurements, rows: Comment[]): void {
+    for (const reply of group.inline) {
+      if (hasTimestamp(reply.timestamp)) group.timestamp ??= reply.timestamp;
+      if (usableLikes(reply.like_count)) group.likes ??= reply.like_count;
+    }
+    for (const row of rows) {
+      if (!hasTimestamp(row.timestamp) && group.timestamp !== undefined) {
+        row.timestamp = group.timestamp;
+      }
+      if (!usableLikes(row.like_count) && group.likes !== undefined) row.like_count = group.likes;
+    }
+  }
+  for (const group of inlineOnly.values()) {
+    if (group.length < 2) continue;
+    const inline: Comment[] = [];
+    const retained: Comment[] = [];
+    for (const { root, reply } of group) {
+      if (root.hidden) inline.push(reply);
+      else retained.push(reply);
+    }
+    fillMeasurements({ inline }, retained);
+  }
   for (const group of copies.values()) {
     if (group.inline.length === 0) continue;
-    // A discarded parent may have the only disclosed author or text.
+    // A discarded parent may have the only copy that discloses a field.
     for (const reply of group.inline) {
       if (typeof reply.username === 'string') group.username ??= reply.username;
       if (typeof reply.text === 'string') group.text ??= reply.text;
     }
-    for (const row of group.hidden ? group.inline : group.rows) {
+    const rows = group.hidden ? group.inline : group.rows;
+    for (const row of rows) {
       if (typeof row.username !== 'string' && group.username !== undefined) {
         row.username = group.username;
       }
       if (typeof row.text !== 'string' && group.text !== undefined) row.text = group.text;
     }
+    fillMeasurements(group, rows);
   }
   return items.filter((c) => !copies.get(c?.id)?.hidden);
 }

@@ -1102,6 +1102,24 @@ test('getHashtagMedia resumes from the `after` inside a `next`-only paging block
   assert.deepEqual(res, { items: [{ id: '1' }], truncated: false, after: 'URL_CUR' });
 });
 
+test('getHashtagMedia ignores URL arrays but keeps a separate cursor (CC-DATA-115)', async () => {
+  const next = ['https://example.invalid/media?after=WRONG'];
+  const read = (paging: object) => {
+    const { req } = fakeReq(() => ({ data: [{ id: '1' }], paging }));
+    return getHashtagMedia(req, { hashtagId: 'H1', igId: '999', edge: 'top', maxItems: 5 });
+  };
+  assert.deepEqual(await read({ next }), {
+    items: [{ id: '1' }],
+    truncated: true,
+    note: UNUSABLE_CURSOR_NOTE,
+  });
+  assert.deepEqual(await read({ next, cursors: { after: 'DIRECT' } }), {
+    items: [{ id: '1' }],
+    truncated: false,
+    after: 'DIRECT',
+  });
+});
+
 test('getHashtagMedia reports a `next` with no resumable cursor as truncated, not complete (CC-DATA-115)', async () => {
   const { req } = fakeReq(() => ({
     data: [{ id: '1' }],

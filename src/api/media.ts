@@ -301,8 +301,11 @@ export function nextPageCursor(page: object): unknown {
  * written because it says "no cursor" rather than imitating an empty one.
  */
 function afterFromNextUrl(next: unknown): string | null {
+  // Stringifying an array can turn a list of links into one plausible URL
+  // and even append another link to its cursor.
+  if (typeof next !== 'string') return null;
   try {
-    const values = new URL(String(next)).searchParams.getAll('after');
+    const values = new URL(next).searchParams.getAll('after');
     return values.length === 1 ? (values[0] as string) : null;
   } catch {
     return null;

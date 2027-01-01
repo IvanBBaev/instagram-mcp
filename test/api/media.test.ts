@@ -1808,6 +1808,16 @@ test('listMedia reports a `next` it cannot resume from as truncated, never as co
   }
 });
 
+test('listMedia never follows a URL assembled from a list of links (CC-DATA-115)', async () => {
+  const url = 'https://example.invalid/media?after=CURSOR';
+  for (const next of [[url], [url, 'https://example.invalid/another']]) {
+    const { req, calls } = fakeReq(() => ({ data: [{ id: '1' }], paging: { next } }));
+    const result = await listMedia(req, { igAccountId: '999', maxItems: 20, fetchAll: true });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(result, { items: [{ id: '1' }], truncated: true, note: UNUSABLE_CURSOR_NOTE });
+  }
+});
+
 test('listMedia refuses a `next` URL that names `after` twice, and never follows a foreign host (CC-DATA-117)', async () => {
   // Which copy of a duplicated parameter a server honours is its own choice, so
   // picking either could resume from a position the link never meant: the

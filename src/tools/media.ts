@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 import { graphObjectId } from './ids.js';
+import { profileCount } from './profile-count.js';
 import { defineTool, type ToolSpec } from '../mcp/define.js';
 import { fence, json } from '../mcp/result.js';
 import { isInstagramError } from '../core/types.js';
@@ -123,13 +124,15 @@ function fenceField(rec: Record<string, unknown>, key: string): void {
   else delete rec[key];
 }
 
-/** Keep a field only when it has the type its output schema declares. */
-function typedField(rec: Record<string, unknown>, key: string, type: 'string' | 'number'): void {
-  if (typeof rec[key] !== type) delete rec[key];
+/** Keep a string field only when the response actually supplied a string. */
+function stringField(rec: Record<string, unknown>, key: string): void {
+  if (typeof rec[key] !== 'string') delete rec[key];
 }
 
-/** The Path B counters (`mediaFieldsShape`), each a whole, non-negative number. */
-const FB_LOGIN_COUNT_FIELDS = [
+/** Apply the same rule to the two common counts and the additional Path B counts. */
+const MEDIA_COUNT_FIELDS = [
+  'like_count',
+  'comments_count',
   'reposts_count',
   'saved_count',
   'shares_count',
@@ -137,16 +140,6 @@ const FB_LOGIN_COUNT_FIELDS = [
   'total_comments_count',
   'total_views_count',
 ] as const;
-
-/**
- * Keep a counter only when it is a whole, non-negative, exactly representable
- * number — what its output schema declares. A fraction or a negative would
- * otherwise fail validation for the whole listing over one field of one post.
- */
-function countField(rec: Record<string, unknown>, key: string): void {
-  const value = rec[key];
-  if (!(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)) delete rec[key];
-}
 
 /**
  * Shape of a Meta vocabulary token (`ORIGINAL`, `LICENSED_MUSIC`, …). Open
@@ -178,10 +171,10 @@ const MEDIA_STRING_FIELDS = [...CHILD_STRING_FIELDS, 'permalink', 'media_product
  */
 function publishMediaFields(rec: Record<string, unknown>): Record<string, unknown> {
   fenceField(rec, 'caption');
-  for (const key of MEDIA_STRING_FIELDS) typedField(rec, key, 'string');
-  typedField(rec, 'like_count', 'number');
-  typedField(rec, 'comments_count', 'number');
-  for (const key of FB_LOGIN_COUNT_FIELDS) countField(rec, key);
+  for (const key of MEDIA_STRING_FIELDS) stringField(rec, key);
+  for (const key of MEDIA_COUNT_FIELDS) {
+    if (profileCount(rec[key]) === undefined) delete rec[key];
+  }
   tokenField(rec, 'media_audio_type');
   return rec;
 }
@@ -189,7 +182,7 @@ function publishMediaFields(rec: Record<string, unknown>): Record<string, unknow
 /** One carousel child -> a publishable record (additive fields ride along). */
 function childToRecord(c: unknown): Record<string, unknown> {
   const rec: Record<string, unknown> = { ...(c as Record<string, unknown>) };
-  for (const key of CHILD_STRING_FIELDS) typedField(rec, key, 'string');
+  for (const key of CHILD_STRING_FIELDS) stringField(rec, key);
   return rec;
 }
 

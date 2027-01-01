@@ -280,6 +280,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Media pages, stories and individual posts now omit negative, fractional or
+  imprecise like and comment counts. A count that overflows no longer prevents
+  the rest of the page from being read.
 - Insights now count breakdown rows with missing or extra dimension labels
   in `omittedTotalValues`. Complete rows remain available in the same order.
 - Business Discovery and hashtag media now omit negative, fractional or

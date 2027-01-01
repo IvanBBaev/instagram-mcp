@@ -2127,6 +2127,43 @@ test('real McpServer: a failed /children fallback is a successful, noted call', 
   }
 });
 
+test('real McpServer: feed and story rankings omit invalid engagement counts', async () => {
+  const valid = { id: '3', like_count: 0, comments_count: Number.MAX_SAFE_INTEGER };
+  const { req } = fakeReq(() => ({
+    data: [
+      { id: '1', like_count: -1, comments_count: 0.5 },
+      { id: '2', like_count: Number.MAX_SAFE_INTEGER + 1, comments_count: Infinity },
+      valid,
+    ],
+    paging: { next: 'https://example.invalid/page?after=MORE' },
+  }));
+  const live = await liveMediaServer(req);
+  try {
+    for (const name of ['instagram_list_media', 'instagram_list_stories']) {
+      const res = await live.client.callTool({ name, arguments: {} });
+      assert.equal(res.isError, undefined, callText(res));
+      assert.deepEqual(res.structuredContent, {
+        items: [{ id: '1' }, { id: '2' }, valid],
+        paging: { truncated: false, after: 'MORE' },
+      });
+    }
+  } finally {
+    await live.close();
+  }
+});
+
+test('get_media preserves independent totals when a post count is unusable', async () => {
+  const { req } = fakeReq(() => ({
+    id: 'M1',
+    like_count: 1.5,
+    comments_count: 0,
+    total_like_count: 8,
+  }));
+  const ctx = makeCtx(req, { profile: { authPath: 'fb-login' } });
+  const res = await tool('instagram_get_media').handler({ mediaId: 'M1' }, ctx);
+  assert.deepEqual(res.structuredContent, { id: 'M1', comments_count: 0, total_like_count: 8 });
+});
+
 // --- Path B media fields (docs/v2-analysis.md §4.1) -------------------------
 
 test('every media tool asks for the Path B fields only on an fb-login profile', async () => {

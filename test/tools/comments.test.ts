@@ -2869,6 +2869,85 @@ test('real McpServer: ignore false reply truncation reports (CC-COM-15)', async 
   }
 });
 
+test('real McpServer: invalid like counts leave moderation and reply pages readable', async () => {
+  const overflow: unknown = JSON.parse('1e400');
+  const replies = [
+    { id: 'R1', like_count: -1, text: 'first' },
+    { id: 'R2', like_count: 0.5 },
+    { id: 'R3', like_count: Number.MAX_SAFE_INTEGER + 1 },
+    { id: 'R4', like_count: 0 },
+    { id: 'R5', like_count: Number.MAX_SAFE_INTEGER },
+  ];
+  const comment = { id: 'C1', like_count: overflow, replies: { data: replies } };
+  const { req } = fakeReq(({ path }) => {
+    if (path === '/M1/comments') return { data: [comment] };
+    if (path === '/C1/replies') return { data: replies };
+    return { ...comment, hidden: false, parent_id: null };
+  });
+  const live = await liveCommentsServer(req);
+  try {
+    const listed = await live.client.callTool({
+      name: 'instagram_list_comments',
+      arguments: { mediaId: 'M1' },
+    });
+    const detail = await live.client.callTool({
+      name: 'instagram_get_comment',
+      arguments: { commentId: 'C1' },
+    });
+    const page = await live.client.callTool({
+      name: 'instagram_list_comment_replies',
+      arguments: { commentId: 'C1' },
+    });
+    const expected = [
+      { id: 'R1', text: fence('first') },
+      { id: 'R2' },
+      { id: 'R3' },
+      { id: 'R4', like_count: 0 },
+      { id: 'R5', like_count: Number.MAX_SAFE_INTEGER },
+    ];
+    const paging = { truncated: false };
+    assert.deepEqual(listed.structuredContent, {
+      items: [{ id: 'C1', replies: expected }],
+      paging,
+    });
+    assert.deepEqual(detail.structuredContent, { id: 'C1', hidden: false, replies: expected });
+    assert.deepEqual(page.structuredContent, { items: expected, paging });
+  } finally {
+    await live.close();
+  }
+});
+
+test('real McpServer: mention lookups drop each unusable count independently', async () => {
+  const mentions = [
+    { id: 'M1', like_count: 0, comments_count: -2 },
+    { id: 'M2', like_count: 1.5, comments_count: 4 },
+  ];
+  const { req } = fakeReq(() => ({
+    mentioned_media: mentions.shift(),
+    mentioned_comment: { id: 'C1', like_count: Infinity, media: { id: 'M1' } },
+  }));
+  const live = await liveCommentsServer(req);
+  try {
+    const media = await live.client.callTool({
+      name: 'instagram_get_mentioned_media',
+      arguments: { mediaId: 'M1' },
+    });
+    const other = await live.client.callTool({
+      name: 'instagram_get_mentioned_media',
+      arguments: { mediaId: 'M2' },
+    });
+    const comment = await live.client.callTool({
+      name: 'instagram_get_mentioned_comment',
+      arguments: { commentId: 'C1' },
+    });
+    assert.deepEqual(media.structuredContent, { id: 'M1', like_count: 0 });
+    assert.deepEqual(other.structuredContent, { id: 'M2', comments_count: 4 });
+    assert.deepEqual(comment.structuredContent, { id: 'C1', media: { id: 'M1' } });
+  } finally {
+    await live.close();
+  }
+});
+
 test('real McpServer: list_comments counts id-less comments and replies instead of failing the page (CC-COM-16)', async () => {
   // Every comment schema requires `id`, and the SDK validates structured content,
   // so ONE id-less comment — or one id-less reply three levels down — used to

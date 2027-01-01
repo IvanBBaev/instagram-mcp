@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { graphObjectId } from './ids.js';
+import { profileCount } from './profile-count.js';
 import { defineTool, type ToolSpec } from '../mcp/define.js';
 import { fence, json } from '../mcp/result.js';
 import {
@@ -164,13 +165,15 @@ function hasUsableId(m: unknown): boolean {
   return typeof id === 'string' && id !== '';
 }
 
-/** Keep a field only when it has the type its output schema declares. */
+/** Keep usable scalars. A JSON number can overflow or lose precision as a count. */
 function typedField(
   rec: Record<string, unknown>,
   key: string,
-  type: 'string' | 'number' | 'boolean',
+  type: 'string' | 'count' | 'boolean',
 ): void {
-  if (typeof rec[key] !== type) delete rec[key];
+  if (type === 'count') {
+    if (profileCount(rec[key]) === undefined) delete rec[key];
+  } else if (typeof rec[key] !== type) delete rec[key];
 }
 
 /**
@@ -223,7 +226,7 @@ function commentToRecord(c: Comment, omitted: Omitted): Record<string, unknown> 
   // First-party scalars are not fenced, but they are cast like everything else:
   // a `timestamp: null` failed output validation for the whole page.
   typedField(rec, 'timestamp', 'string');
-  typedField(rec, 'like_count', 'number');
+  typedField(rec, 'like_count', 'count');
   if (c.replies !== undefined) rec.replies = publishReplies(c.replies, omitted);
   return rec;
 }
@@ -247,7 +250,7 @@ function commentDetailToRecord(
   if (c.text !== undefined) fenceField(rec, 'text');
   if (c.username !== undefined) fenceField(rec, 'username');
   typedField(rec, 'timestamp', 'string');
-  typedField(rec, 'like_count', 'number');
+  typedField(rec, 'like_count', 'count');
   typedField(rec, 'hidden', 'boolean');
   typedField(rec, 'parent_id', 'string');
   if (rec.media !== undefined && !hasUsableId(rec.media)) delete rec.media;
@@ -285,8 +288,8 @@ function mentionedMediaToRecord(m: MentionedMedia, requestedId: string): Record<
   if (m.caption !== undefined) fenceField(rec, 'caption');
   if (m.username !== undefined) fenceField(rec, 'username');
   for (const key of ['media_type', 'media_url', 'timestamp']) typedField(rec, key, 'string');
-  typedField(rec, 'like_count', 'number');
-  typedField(rec, 'comments_count', 'number');
+  typedField(rec, 'like_count', 'count');
+  typedField(rec, 'comments_count', 'count');
   return rec;
 }
 
@@ -298,7 +301,7 @@ function mentionedCommentToRecord(
   const rec: Record<string, unknown> = { ...c, id: hasUsableId(c) ? c.id : requestedId };
   if (c.text !== undefined) fenceField(rec, 'text');
   typedField(rec, 'timestamp', 'string');
-  typedField(rec, 'like_count', 'number');
+  typedField(rec, 'like_count', 'count');
   if (rec.media !== undefined && !hasUsableId(rec.media)) delete rec.media;
   return rec;
 }

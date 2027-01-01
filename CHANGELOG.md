@@ -280,6 +280,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Comment threads and mention lookups now omit invalid like and comment
+  counts. An overflowing count no longer hides the moderation status,
+  replies or other usable fields.
 - Media pages, stories and individual posts now omit negative, fractional or
   imprecise like and comment counts. A count that overflows no longer prevents
   the rest of the page from being read.
